@@ -5,7 +5,7 @@ CrowdCast is a full-stack visitor management and crowd-intelligence platform for
 It manages the visitor lifecycle from **slot booking and capacity control** through **QR ticketing, staff entry/exit tracking, live crowd monitoring, visitor-flow prediction, analytics, and asynchronous email notifications**.
 
 > **Detailed engineering reference:** [CROWDCAST_ENGINEERING_DOCUMENTATION.md](./CROWDCAST_ENGINEERING_DOCUMENTATION.md)
-> **Module 7 development:** [Multi-location architecture, API and migration plan](./docs/MODULE7_MULTI_TENANT_ARCHITECTURE.md). Platform foundation only; multi-tenant operations remain disabled.
+> **Module 7 development:** [Multi-location architecture, API and migration plan](./docs/MODULE7_MULTI_TENANT_ARCHITECTURE.md). Platform foundation and legacy database scoping; multi-location operations remain disabled. [7B: database cutover and tenant context](./docs/MODULE7B_TENANT_DATABASE_ARCHITECTURE.md).
 
 ## Product scope
 

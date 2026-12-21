@@ -1,6 +1,6 @@
 # Module 7 — Multi-location architecture and platform administration
 
-**Status:** 7A foundation implemented; multi-location booking and organization management are not yet enabled.
+**Status:** 7A and 7B implemented; new locations remain draft-only. Organization mapping for the legacy location is supported but has not been provisioned; enforcement is opt-in until reviewed cutover. Multi-location booking is not yet enabled.
 **Baseline:** main `54956e40bac97dadd02b90002ea5f0624a6d68f3` (Modules 1–6, including notification monitoring and worker hardening).
 **Audience:** maintainers, developers, database operators and reviewers.
 
@@ -12,7 +12,7 @@ Choose one tenant per location initially. A verified Clerk Organization maps to 
 
 A platform administrator is not an organization administrator, and is not automatically a destination operator. The platform-admin capability is explicitly provisioned by a trusted database operator, not inherited from Clerk's `org:admin` or editable user metadata. Existing public booking-management token flows remain separate from staff authentication; signed-in visitors may be introduced later.
 
-## 2. Current architecture audit
+## 2. Original architecture audit (before 7B)
 
 | Existing area | Finding | Multi-tenant requirement |
 | --- | --- | --- |
@@ -42,9 +42,9 @@ A platform administrator is not an organization administrator, and is not automa
 | Browse published destinations | Yes | Yes | Yes | Yes |
 | Create/manage booking | Public visitor flow; own booking | Authorized local operations | Authorized local operations | Own booking |
 
-Only the platform-admin registry abilities in the first row are implemented in 7A. All other changes are design targets, not claims of existing features.
+Only the platform-admin registry abilities in the first row are implemented in 7A. 7B adds legacy location scoping and optional organization enforcement. Remaining tenant-specific capabilities are design targets, not claims of existing features.
 
-## 4. Phase 7A: implementation and schema
+## 4. Phase 7A: historical implementation and schema
 
 The new numbered migration `database/migrations/004_platform_location_foundation.sql` creates:
 
@@ -92,7 +92,7 @@ Use a local or isolated staging test database only for regression tests. No prod
 ## 5. Incremental migration and release plan
 
 1. **7A (this change):** registry, explicit platform authorization, draft registration, tests and documentation.
-2. **7B:** implement mandatory legacy Clerk organization mapping and tenant-context middleware. Add a nullable location ID to operational tables; backfill from the verified legacy location via existing relations; report unknown/ambiguous records and orphan notifications before imposing constraints.
+2. **7B (implemented):** introduce legacy-only location IDs, constraints, indexes and optional legacy Clerk organization enforcement. See [7B database cutover and tenant context](./MODULE7B_TENANT_DATABASE_ARCHITECTURE.md). No live binding has been made; compatibility mode must not be used to onboard independent organizations.
 3. **7C:** enforce location ID in every operational query, including bookings, reschedule, staff scans, analytics exports, ML predictions, notifications and requeue. Use composite foreign keys and location-scoped uniqueness; enforce same-location relationships. Plan PostgreSQL row-level security as defense in depth, with explicit transaction-local context and no pooled-connection leakage. Do not rely on RLS alone or a database owner that bypasses RLS.
 4. **7D:** add platform UI and safe Clerk organization provisioning/invitations. Binding must use a verified organization ID with uniqueness checks; fail closed on missing mapping. Implement audit events, suspension and least-privilege staff invitations. Review Clerk API integration and retry behavior before creating real organizations.
 5. **7E:** switch on multi-tenant feature flag only after two-location end-to-end isolation tests, migration rehearsal, backup/restore verification, and explicit release approval. Implement public discovery with published-only locations, location-specific booking/availability and accessibility metadata. Preserve existing Science Express links or provide compatibility redirects.
@@ -113,6 +113,10 @@ Before making a column NOT NULL, prove every old row was backfilled; validate ro
 
 Local, isolated PostgreSQL verification: all four migrations applied on a fresh database; the second run applied none. Starting from migrations 001–003, a fixture booking, visitor, slot, visit event and notification were created, then migration 004 was applied. JSON snapshots of all seven legacy tables were unchanged; the platform allowlist remained empty and the registry contained exactly one legacy marker. Full Jest/Supertest regression: 28 suites, 167 tests passed. Frontend lint completed with existing unrelated warnings; Vite production build passed. GitHub CI and the real Clerk/staging environment remain separate release checks.
 
-## 7. Subsequent product roadmap
+## 7. Module 7B implementation
+
+See [Module 7B — Tenant Database Architecture](./MODULE7B_TENANT_DATABASE_ARCHITECTURE.md) for migration 005, operational tables, compatibility defaults, verified legacy organization binding, enforcement flag, rollback and test record.
+
+## 8. Subsequent product roadmap
 
 After Module 7 isolation is complete: original professional UI/UX and design system (Module 8); public discovery and destination details (9); crowd forecasts and heatmaps with source/uncertainty labels (10); crowd-aware trip planner and grounded multilingual assistant (11); virtual queues and ticket wallet (12); optional paid tickets/passes and commercial operations (13); production verification, observability, privacy and resilience (14). Security/testing belongs in every increment. Add Redis, real-time infrastructure, geospatial indexing, and 3D assets only when measured requirements justify them. No claim of market uniqueness or prediction accuracy without research and validated data.
