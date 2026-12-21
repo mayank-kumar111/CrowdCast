@@ -1,0 +1,37 @@
+'use strict';
+
+const { withTransaction } = require('../db/transaction');
+const visitorService = require('./visitorService');
+const schoolGroupService = require('./schoolGroupService');
+const bookingService = require('./bookingService');
+
+// Public controllers never provide a location ID. The service-level argument
+// is reserved for trusted future tenant context, not request payloads.
+async function registerVisitor(profile, bookingDetails, locationId = null) {
+  return withTransaction(async client => {
+    const { visitor } = await visitorService.upsertVisitor(profile, locationId, client);
+    return bookingService.createBooking({
+      slot_id: bookingDetails.slot_id,
+      visitor_count: bookingDetails.visitor_count,
+      booking_type: 'individual',
+      visitor_id: visitor.id,
+      school_group_id: null,
+    }, visitor.location_id, client);
+  });
+}
+
+async function registerSchoolGroup(profile, bookingDetails, locationId = null) {
+  return withTransaction(async client => {
+    const schoolGroup = await schoolGroupService.createSchoolGroup(profile, locationId, client);
+    const booking = await bookingService.createBooking({
+      slot_id: bookingDetails.slot_id,
+      visitor_count: bookingDetails.visitor_count,
+      booking_type: 'school',
+      visitor_id: null,
+      school_group_id: schoolGroup.id,
+    }, schoolGroup.location_id, client);
+    return { schoolGroup, booking };
+  });
+}
+
+module.exports = { registerVisitor, registerSchoolGroup };

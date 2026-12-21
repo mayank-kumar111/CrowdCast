@@ -1,8 +1,7 @@
 'use strict';
 
 const { validationResult } = require('express-validator');
-const visitorService = require('../services/visitorService');
-const bookingService = require('../services/bookingService');
+const registrationService = require('../services/registrationService');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 /**
@@ -20,18 +19,11 @@ const registerVisitor = asyncHandler(async (req, res) => {
     slot_id, visitor_count,
   } = req.body;
 
-  // Upsert visitor (same email = same person)
-  const { visitor } = await visitorService.upsertVisitor({
+  // Profile and booking commit together; public requests are legacy-only.
+  const booking = await registrationService.registerVisitor({
     full_name, email, mobile, age_group, city,
-  });
-
-  // Create booking with capacity validation
-  const booking = await bookingService.createBooking({
-    slot_id,
-    visitor_count: parseInt(visitor_count, 10),
-    booking_type: 'individual',
-    visitor_id: visitor.id,
-    school_group_id: null,
+  }, {
+    slot_id, visitor_count: parseInt(visitor_count, 10),
   });
 
   res.status(201).json({

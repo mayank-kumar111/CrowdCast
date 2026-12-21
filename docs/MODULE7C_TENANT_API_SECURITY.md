@@ -70,9 +70,7 @@ database constraints.
 
 ### Remaining 7C isolation work / release gate
 
-1. Scope all booking creation, management links/token verification,
-   cancellation/reschedule and visitor/school-group access. Verify ownership
-   and same-location slot references under transaction locks.
+1. Implemented in [7C.2 — booking and visitor isolation](./MODULE7C2_BOOKING_VISITOR_ISOLATION.md): scoped booking creation, management links/token verification, cancellation/reschedule, visitor/school-group access and same-location owner/slot checks.
 2. Scope ticket scans, visit events, dashboards, analytics/exports,
    predictions, and worker delivery/management-token queries. Separate global
    health diagnostics from tenant-facing health before multiple tenants exist.

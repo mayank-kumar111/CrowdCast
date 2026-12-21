@@ -12,7 +12,7 @@ const { createBookingManagementToken } = require('../src/utils/bookingManagement
 
 const ORIGINAL_SECRET = process.env.BOOKING_MANAGEMENT_SECRET;
 const SECRET = 'test-only-booking-management-secret-32-bytes-minimum';
-const BOOKING = { id: 42, booking_ref: 'SE-261017-A1B2', management_version: 3 };
+const BOOKING = { id: 42, booking_ref: 'SE-261017-A1B2', management_version: 3, location_id: '9007199254740993' };
 
 function createApp() {
   const app = express();
@@ -59,7 +59,8 @@ describe('booking management authorization middleware', () => {
     expect(response.status).toBe(200);
     expect(response.body.booking.bookingId).toBe(42);
     expect(response.body.booking.version).toBe(3);
-    expect(db.query).toHaveBeenCalledWith(expect.any(String), ['SE-261017-A1B2']);
+    expect(response.body.booking.locationId).toBe(BOOKING.location_id);
+    expect(db.query).toHaveBeenCalledWith(expect.stringContaining('AND location_id = COALESCE'), ['SE-261017-A1B2', null]);
   });
 
   test('rejects a token signed for a different booking', async () => {

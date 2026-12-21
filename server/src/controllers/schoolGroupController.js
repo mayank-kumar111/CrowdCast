@@ -1,8 +1,7 @@
 'use strict';
 
 const { validationResult } = require('express-validator');
-const schoolGroupService = require('../services/schoolGroupService');
-const bookingService = require('../services/bookingService');
+const registrationService = require('../services/registrationService');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 /**
@@ -23,22 +22,15 @@ const registerSchoolGroup = asyncHandler(async (req, res) => {
 
   const totalCount = parseInt(student_count, 10) + parseInt(staff_count, 10);
 
-  // Create school group record
-  const schoolGroup = await schoolGroupService.createSchoolGroup({
+  // Group record and booking commit together. Do not accept a client scope.
+  const { schoolGroup, booking } = await registrationService.registerSchoolGroup({
     coordinator_name, school_name, school_email, school_phone,
     city,
     student_count: parseInt(student_count, 10),
     staff_count: parseInt(staff_count, 10),
     notes,
-  });
-
-  // Create booking with capacity validation
-  const booking = await bookingService.createBooking({
-    slot_id,
-    visitor_count: totalCount,
-    booking_type: 'school',
-    visitor_id: null,
-    school_group_id: schoolGroup.id,
+  }, {
+    slot_id, visitor_count: totalCount,
   });
 
   res.status(201).json({

@@ -52,3 +52,33 @@ test('005 backfills a non-default legacy ID and preserves all original data and 
     client.release();
   }
 });
+
+test('006 replaces global visitor uniqueness without changing existing rows or allowing draft writes', async () => {
+  const client = await pool.connect();
+  const schema = 'tenant_email_' + randomUUID().replace(/-/g, '');
+  try {
+    await client.query('BEGIN');
+    await client.query('CREATE SCHEMA ' + schema);
+    await client.query('SET LOCAL search_path TO ' + schema);
+    const migrations = loadMigrations();
+    for (const migration of migrations.filter(m => m.version <= 5)) await client.query(migration.sql);
+    await client.query("INSERT INTO visitors(full_name,email,mobile,city) VALUES ('Fixture','same@example.invalid','9876543210','Test')");
+    const before = (await client.query('SELECT * FROM visitors')).rows;
+    await client.query(migrations.find(m => m.version === 6).sql);
+    expect((await client.query('SELECT * FROM visitors')).rows).toEqual(before);
+    const draft = (await client.query("INSERT INTO locations(slug,name,city,country_code,created_by_clerk_user_id) VALUES ('draft-fixture','Draft','Test','IN','fixture') RETURNING id")).rows[0].id;
+    await client.query('SAVEPOINT duplicate_test');
+    await expect(client.query("INSERT INTO visitors(full_name,email,mobile,city) VALUES ('Duplicate','same@example.invalid','9876543210','Test')")).rejects.toMatchObject({ code: '23505' });
+    await client.query('ROLLBACK TO SAVEPOINT duplicate_test');
+    await client.query('SAVEPOINT draft_test');
+    await expect(client.query("INSERT INTO visitors(full_name,email,mobile,city,location_id) VALUES ('Draft','same@example.invalid','9876543210','Test',$1)", [draft])).rejects.toMatchObject({ code: '23514' });
+    await client.query('ROLLBACK TO SAVEPOINT draft_test');
+    // Simulate future activation only in this disposable transaction schema.
+    await client.query('ALTER TABLE visitors DROP CONSTRAINT visitors_legacy_location_only');
+    await client.query("INSERT INTO visitors(full_name,email,mobile,city,location_id) VALUES ('Other','same@example.invalid','9876543210','Test',$1)", [draft]);
+    expect((await client.query("SELECT count(*)::int AS n FROM visitors WHERE email='same@example.invalid'")).rows[0].n).toBe(2);
+  } finally {
+    await client.query('ROLLBACK');
+    client.release();
+  }
+});
