@@ -1,7 +1,8 @@
 {
   "name": "server",
   "version": "1.0.0",
-  "main": "index.js",
+  "main": "server.js",
+  "engines": { "node": ">=22.21.0 <23 || >=24.5.0" },
   "directories": {
     "test": "tests"
   },

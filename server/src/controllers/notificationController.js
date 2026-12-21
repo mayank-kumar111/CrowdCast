@@ -48,7 +48,8 @@ const requeueNotification = asyncHandler(async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) return res.status(422).json({ success: false, errors: errors.array() });
 
-  const notificationId = Number(req.params.notificationId);
+  // BIGSERIAL IDs can exceed JavaScript's safe integer range.
+  const notificationId = req.params.notificationId;
   const result = await notificationService.requeueFailedNotification(db, notificationId);
 
   if (result.notFound) {

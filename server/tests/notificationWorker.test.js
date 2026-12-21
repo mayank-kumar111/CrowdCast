@@ -60,6 +60,18 @@ describe('Notification worker lifecycle', () => {
     expect(shouldStartEmbeddedNotificationWorker()).toBe(false);
   });
 
+  test.each([0, -5, 0.5, Infinity, 2147483648, NaN])('uses safe default for invalid interval %s', async (intervalMs) => {
+    const runOnce = jest.fn().mockResolvedValue([]);
+    const logger = { log: jest.fn(), error: jest.fn() };
+    const worker = startNotificationWorker({ intervalMs, runOnce, logger, unrefTimer: false });
+    await flushMicrotasks();
+    expect(logger.log).toHaveBeenCalledWith('notification.worker.started', { intervalMs: 15000 });
+    jest.advanceTimersByTime(1000);
+    await flushMicrotasks();
+    expect(runOnce).toHaveBeenCalledTimes(1);
+    await worker.stop();
+  });
+
   test('does not overlap runs when a batch takes longer than the interval', async () => {
     let releaseFirstRun;
     let calls = 0;
