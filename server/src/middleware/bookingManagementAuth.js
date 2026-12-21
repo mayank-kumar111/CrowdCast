@@ -1,6 +1,7 @@
 'use strict';
 
 const db = require('../db/pool');
+const { locationScope } = require('../db/locationScope');
 const {
   isBookingManagementSecretConfigured,
   verifyBookingManagementToken,
@@ -32,8 +33,8 @@ async function requireBookingManagement(req, res, next) {
 
   try {
     const { rows } = await db.query(
-      'SELECT id, booking_ref, management_version FROM bookings WHERE booking_ref = $1',
-      [bookingRef]
+      `SELECT id, booking_ref, management_version, location_id FROM bookings WHERE booking_ref = $1 AND location_id = ${locationScope(2)}`,
+      [bookingRef, null]
     );
     const booking = rows[0];
 
@@ -45,11 +46,12 @@ async function requireBookingManagement(req, res, next) {
       return res.status(403).json({ success: false, message: MANAGEMENT_LINK_ERROR });
     }
 
-    req.bookingManagement = {
+    req.bookingManagement = Object.freeze({
       bookingId: Number(booking.id),
       bookingRef: booking.booking_ref,
       version: Number(booking.management_version),
-    };
+      locationId: booking.location_id,
+    });
     return next();
   } catch (error) {
     return next(error);

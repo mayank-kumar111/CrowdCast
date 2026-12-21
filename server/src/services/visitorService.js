@@ -1,43 +1,40 @@
 'use strict';
 
 const db = require('../db/pool');
+const { locationScope } = require('../db/locationScope');
 
-/**
- * Find a visitor by email.
- */
-async function findByEmail(email) {
-  const { rows } = await db.query(
-    'SELECT * FROM visitors WHERE email = $1',
-    [email.toLowerCase()]
+async function findByEmail(email, locationId = null, client = db) {
+  const { rows } = await client.query(
+    `SELECT * FROM visitors WHERE email = $1 AND location_id = ${locationScope(2)}`,
+    [email.toLowerCase(), locationId]
   );
   return rows[0] || null;
 }
 
-/**
- * Create a new visitor record.
- * Returns the created visitor.
- */
-async function createVisitor({ full_name, email, mobile, age_group, city }) {
-  const { rows } = await db.query(
-    `INSERT INTO visitors (full_name, email, mobile, age_group, city)
-     VALUES ($1, $2, $3, $4, $5)
+async function insertVisitor({ full_name, email, mobile, age_group, city }, locationId, client, ignoreDuplicate) {
+  const { rows } = await client.query(
+    `INSERT INTO visitors (full_name, email, mobile, age_group, city, location_id)
+     VALUES ($1, $2, $3, $4, $5, ${locationScope(6)})
+     ${ignoreDuplicate ? 'ON CONFLICT (location_id, email) DO NOTHING' : ''}
      RETURNING *`,
-    [full_name, email.toLowerCase(), mobile, age_group || 'adult', city]
+    [full_name, email.toLowerCase(), mobile, age_group || 'adult', city, locationId]
   );
-  return rows[0];
+  return rows[0] || null;
 }
 
-/**
- * Upsert a visitor by email.
- * If the visitor already exists, return the existing record.
- * If not, create a new one.
- * This allows the same person to make multiple bookings without duplicate records.
- */
-async function upsertVisitor(data) {
-  const existing = await findByEmail(data.email);
-  if (existing) return { visitor: existing, created: false };
-  const visitor = await createVisitor(data);
-  return { visitor, created: true };
+async function createVisitor(data, locationId = null, client = db) {
+  return insertVisitor(data, locationId, client, false);
+}
+
+// The unique index arbitrates concurrent requests; an existing profile is
+// never overwritten. The follow-up statement sees the winning committed row.
+async function upsertVisitor(data, locationId = null, client = db) {
+  const visitor = await insertVisitor(data, locationId, client, true);
+  if (visitor) return { visitor, created: true };
+
+  const existing = await findByEmail(data.email, locationId, client);
+  if (!existing) throw new Error('Visitor profile changed during registration. Please retry.');
+  return { visitor: existing, created: false };
 }
 
 module.exports = { findByEmail, createVisitor, upsertVisitor };
