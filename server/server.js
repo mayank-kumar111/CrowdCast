@@ -11,6 +11,7 @@ const { clerkMiddleware } = require('@clerk/express');
 const { arcjetRateLimit } = require('./src/middleware/arcjet');
 const authRouter = require('./src/routes/auth');
 const dashboardRouter = require('./src/routes/dashboard');
+const platformRouter = require('./src/routes/platform');
 const analyticsRouter = require('./src/routes/analytics');
 const notificationsRouter = require('./src/routes/notifications');
 const {
@@ -88,6 +89,7 @@ app.use(clerkAuthMiddleware);
 app.use(arcjetRateLimit);
 
 app.use('/api/auth', authRouter);
+app.use('/api/platform', platformRouter);
 app.use('/api/dashboard', dashboardRouter);
 app.use('/api/analytics', analyticsRouter);
 app.use('/api/notifications', notificationsRouter);
