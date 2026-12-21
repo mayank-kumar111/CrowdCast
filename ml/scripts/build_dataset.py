@@ -31,7 +31,8 @@ WITH slot_bookings AS (
             0
         )::INTEGER AS booked_visitors
     FROM slots s
-    LEFT JOIN bookings b ON b.slot_id = s.id
+    LEFT JOIN bookings b ON b.slot_id = s.id AND b.location_id = s.location_id
+    JOIN locations l ON l.id = s.location_id AND l.slug = 'science-express' AND l.status = 'legacy'
     GROUP BY s.id, s.date, s.start_time, s.end_time, s.capacity
 ),
 slot_entries AS (
@@ -40,7 +41,9 @@ slot_entries AS (
         COALESCE(SUM(e.visitor_count) FILTER (WHERE e.event_type = 'entry'), 0)::INTEGER AS entry_visitors,
         COUNT(DISTINCT b.id) FILTER (WHERE e.event_type = 'entry')::INTEGER AS entered_bookings
     FROM bookings b
-    LEFT JOIN visit_events e ON e.booking_id = b.id
+    LEFT JOIN visit_events e ON e.booking_id = b.id AND e.location_id = b.location_id
+    JOIN slots s ON s.id = b.slot_id AND s.location_id = b.location_id
+    JOIN locations l ON l.id = b.location_id AND l.slug = 'science-express' AND l.status = 'legacy'
     WHERE b.status <> 'cancelled'
     GROUP BY b.slot_id
 )

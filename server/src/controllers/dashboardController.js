@@ -10,7 +10,7 @@ const getDashboardSummary = asyncHandler(async (req, res) => {
     return res.status(422).json({ success: false, errors: errors.array() });
   }
 
-  const data = await dashboardService.getDashboardSummary(req.query.date);
+  const data = await dashboardService.getDashboardSummary(req.query.date, req.tenant?.locationId);
   res.json({ success: true, data });
 });
 

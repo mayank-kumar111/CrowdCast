@@ -1,6 +1,7 @@
 'use strict';
 
 const db = require('../db/pool');
+const { locationScope } = require('../db/locationScope');
 const { getLiveCrowd } = require('./visitEventService');
 
 function getCrowdLevel(occupancyPercent) {
@@ -9,7 +10,7 @@ function getCrowdLevel(occupancyPercent) {
   return 'Available';
 }
 
-async function getDashboardSummary(date) {
+async function getDashboardSummary(date, locationId = null) {
   const [metricsResult, slotsResult, liveCrowd] = await Promise.all([
     db.query(
       `SELECT
@@ -20,9 +21,9 @@ async function getDashboardSummary(date) {
          COALESCE(SUM(b.visitor_count) FILTER (WHERE b.status NOT IN ('cancelled')), 0)::INTEGER AS booked_visitors,
          COALESCE(SUM(b.visitor_count) FILTER (WHERE b.status = 'completed'), 0)::INTEGER AS completed_visitors
        FROM bookings b
-       JOIN slots s ON s.id = b.slot_id
-       WHERE s.date = $1`,
-      [date]
+       JOIN slots s ON s.id = b.slot_id AND s.location_id = b.location_id
+       WHERE s.date = $1 AND s.location_id = ${locationScope(2)}`,
+      [date, locationId]
     ),
     db.query(
       `SELECT
@@ -34,11 +35,11 @@ async function getDashboardSummary(date) {
          booked_count,
          status
        FROM slots
-       WHERE date = $1
+       WHERE date = $1 AND location_id = ${locationScope(2)}
        ORDER BY start_time ASC`,
-      [date]
+      [date, locationId]
     ),
-    getLiveCrowd({ date }),
+    getLiveCrowd({ date, locationId }),
   ]);
 
   const metrics = metricsResult.rows[0];

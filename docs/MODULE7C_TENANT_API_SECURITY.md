@@ -71,9 +71,7 @@ database constraints.
 ### Remaining 7C isolation work / release gate
 
 1. Implemented in [7C.2 — booking and visitor isolation](./MODULE7C2_BOOKING_VISITOR_ISOLATION.md): scoped booking creation, management links/token verification, cancellation/reschedule, visitor/school-group access and same-location owner/slot checks.
-2. Scope ticket scans, visit events, dashboards, analytics/exports,
-   predictions, and worker delivery/management-token queries. Separate global
-   health diagnostics from tenant-facing health before multiple tenants exist.
+2. [7C.3](./MODULE7C3_SCANNING_ANALYTICS_ML_ISOLATION.md) scopes scans, visit events, dashboards, analytics and legacy ML queries. Remaining: worker delivery/management-token queries, independent location models, and separation of global health diagnostics before multiple tenants exist.
 3. Add composite foreign keys and location-scoped uniqueness where required;
    retain global uniqueness for opaque references when justified. Review
    PostgreSQL RLS as defense in depth with a non-bypass role, local transaction

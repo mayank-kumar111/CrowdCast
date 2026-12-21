@@ -1,6 +1,7 @@
 'use strict';
 
 const db = require('../db/pool');
+const { locationScope } = require('../db/locationScope');
 const { requestPrediction, requestPeakPeriods } = require('./mlPredictionService');
 
 /**
@@ -8,7 +9,7 @@ const { requestPrediction, requestPeakPeriods } = require('./mlPredictionService
  * Only non-cancelled bookings are included because cancelled reservations
  * should not contribute to future visitor-flow demand.
  */
-async function getSlotPrediction(slotId) {
+async function getSlotPrediction(slotId, locationId = null) {
   const { rows } = await db.query(
     `SELECT
        s.id,
@@ -24,10 +25,11 @@ async function getSlotPrediction(slotId) {
        (EXTRACT(ISODOW FROM s.date)::INTEGER - 1) AS day_of_week,
        EXTRACT(HOUR FROM s.start_time)::INTEGER AS slot_hour
      FROM slots s
-     LEFT JOIN bookings b ON b.slot_id = s.id
-     WHERE s.id = $1
+     LEFT JOIN bookings b ON b.slot_id = s.id AND b.location_id = s.location_id
+     JOIN locations l ON l.id = s.location_id AND l.slug = 'science-express' AND l.status = 'legacy'
+     WHERE s.id = $1 AND s.location_id = ${locationScope(2)}
      GROUP BY s.id`,
-    [slotId]
+    [slotId, locationId]
   );
 
   if (!rows.length) {
@@ -62,7 +64,19 @@ async function getSlotPrediction(slotId) {
   };
 }
 
-async function getPeakPeriods({ date, limit = 5 } = {}) {
+async function getPeakPeriods({ date, limit = 5, locationId = null } = {}) {
+  // The existing model and Python peak-period service are single-venue.
+  // Never return their forecasts to an independent location.
+  const { rows } = await db.query(
+    `SELECT id FROM locations WHERE id = ${locationScope(1)}
+       AND slug = 'science-express' AND status = 'legacy'`,
+    [locationId]
+  );
+  if (rows.length !== 1) {
+    const error = new Error('Forecasting is unavailable for this location.');
+    error.statusCode = 503;
+    throw error;
+  }
   return requestPeakPeriods({ date, limit });
 }
 
