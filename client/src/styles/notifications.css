@@ -96,3 +96,17 @@
     justify-content: flex-start;
   }
 }
+.notification-filter { flex-wrap: wrap; }
+.notification-filter__provider { flex: 1; min-width: min(100%, 260px); }
+.notification-filter__controls { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.notification-filter__controls input { flex: 1; min-width: 160px; }
+.notification-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  flex-wrap: wrap;
+}
+.notification-table th:nth-child(-n + 3),
+.notification-table td:nth-child(-n + 3) { min-width: 130px; }

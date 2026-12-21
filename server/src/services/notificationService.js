@@ -126,7 +126,7 @@ async function getNotificationOperationalHealth(db) {
   return queue;
 }
 
-async function listNotifications(db, { status, limit = 50 } = {}) {
+async function listNotifications(db, { status, limit = 50, page = 1, providerMessageId } = {}) {
   const values = [];
   const conditions = [];
 
@@ -135,7 +135,15 @@ async function listNotifications(db, { status, limit = 50 } = {}) {
     conditions.push(`n.status = $${values.length}`);
   }
 
-  values.push(Math.min(Math.max(Number(limit) || 50, 1), 100));
+  if (providerMessageId) {
+    values.push(providerMessageId);
+    conditions.push(`n.provider_message_id = $${values.length}`);
+  }
+
+  const pageSize = Math.min(Math.max(Number(limit) || 50, 1), 100);
+  const pageNumber = Math.min(Math.max(Number(page) || 1, 1), 100000);
+  // Fetch one extra row to detect the next page without a separate count query.
+  values.push(pageSize + 1, (pageNumber - 1) * pageSize);
 
   const { rows } = await db.query(
     `SELECT n.id, n.booking_id, b.booking_ref, n.channel, n.event_type,
@@ -144,12 +152,19 @@ async function listNotifications(db, { status, limit = 50 } = {}) {
        FROM notifications n
        LEFT JOIN bookings b ON b.id = n.booking_id
        ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
-      ORDER BY n.created_at DESC
-      LIMIT $${values.length}`,
+      ORDER BY n.created_at DESC, n.id DESC
+      LIMIT $${values.length - 1} OFFSET $${values.length}`,
     values
   );
 
-  return rows;
+  return {
+    notifications: rows.slice(0, pageSize),
+    pagination: {
+      page: pageNumber,
+      limit: pageSize,
+      hasNext: rows.length > pageSize && pageNumber < 100000,
+    },
+  };
 }
 
 async function requeueFailedNotification(db, notificationId) {

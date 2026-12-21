@@ -11,10 +11,15 @@ router.get(
   '/',
   requireAdminAccess,
   [
-    query('status').optional().isIn(['queued', 'sent', 'failed'])
+    query('status').optional().isString().bail().isIn(['queued', 'sent', 'failed'])
       .withMessage('status must be queued, sent, or failed.'),
-    query('limit').optional().isInt({ min: 1, max: 100 })
+    query('limit').optional().isString().bail().isInt({ min: 1, max: 100 })
       .withMessage('limit must be between 1 and 100.'),
+    query('page').optional().isString().bail().isInt({ min: 1, max: 100000 })
+      .withMessage('page must be between 1 and 100000.'),
+    query('providerMessageId').optional().isString().bail().trim()
+      .isLength({ min: 1, max: 255 })
+      .withMessage('providerMessageId must contain 1 to 255 characters.'),
   ],
   controller.listNotifications
 );

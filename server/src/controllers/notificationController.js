@@ -11,12 +11,14 @@ const listNotifications = asyncHandler(async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) return res.status(422).json({ success: false, errors: errors.array() });
 
-  const notifications = await notificationService.listNotifications(db, {
+  const { notifications, pagination } = await notificationService.listNotifications(db, {
     status: req.query.status,
     limit: req.query.limit,
+    page: req.query.page,
+    providerMessageId: req.query.providerMessageId,
   });
 
-  res.json({ success: true, data: notifications });
+  res.json({ success: true, data: notifications, pagination });
 });
 
 const getNotificationStats = asyncHandler(async (req, res) => {

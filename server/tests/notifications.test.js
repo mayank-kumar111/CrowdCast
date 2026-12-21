@@ -59,9 +59,10 @@ describe('Notifications API', () => {
   });
 
   test('lists queued notifications', async () => {
-    notificationService.listNotifications.mockResolvedValue([
-      { id: 1, booking_ref: 'SE-261006-ABCD', event_type: 'booking_confirmed', status: 'queued' },
-    ]);
+    notificationService.listNotifications.mockResolvedValue({
+      notifications: [{ id: 1, booking_ref: 'SE-261006-ABCD', event_type: 'booking_confirmed', status: 'queued' }],
+      pagination: { page: 1, limit: 20, hasNext: false },
+    });
 
     const res = await request(app).get('/api/notifications?status=queued&limit=20');
 
@@ -71,7 +72,33 @@ describe('Notifications API', () => {
     expect(notificationService.listNotifications).toHaveBeenCalledWith(expect.anything(), {
       status: 'queued',
       limit: '20',
+      page: undefined,
+      providerMessageId: undefined,
     });
+  });
+
+  test('returns additive pagination metadata and forwards provider filter', async () => {
+    notificationService.listNotifications.mockResolvedValue({
+      notifications: [{ id: '1', provider_message_id: 'resend-test' }],
+      pagination: { page: 2, limit: 10, hasNext: true },
+    });
+    const res = await request(app).get('/api/notifications?status=sent&page=2&limit=10&providerMessageId=resend-test');
+    expect(res.status).toBe(200);
+    expect(res.body.pagination).toEqual({ page: 2, limit: 10, hasNext: true });
+    expect(res.body.data).toEqual([{ id: '1', provider_message_id: 'resend-test' }]);
+    expect(notificationService.listNotifications).toHaveBeenCalledWith(expect.anything(), {
+      status: 'sent', page: '2', limit: '10', providerMessageId: 'resend-test',
+    });
+  });
+
+  test.each([
+    'page=0', 'page=1.5', 'page=100001', 'page=1&page=2',
+    'limit=1&limit=2', 'status=queued&status=sent', 'providerMessageId=',
+    'providerMessageId=a&providerMessageId=b', 'providerMessageId=' + 'x'.repeat(256),
+  ])('rejects malformed list query %s', async (query) => {
+    const res = await request(app).get('/api/notifications?' + query);
+    expect(res.status).toBe(422);
+    expect(notificationService.listNotifications).not.toHaveBeenCalled();
   });
 
   test('returns notification stats', async () => {
