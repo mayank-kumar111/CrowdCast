@@ -1,5 +1,5 @@
 import '../styles/notifications.css';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { notificationsApi } from '../api';
 
 const STATUS_OPTIONS = [
@@ -9,11 +9,15 @@ const STATUS_OPTIONS = [
   { value: 'failed', label: 'Failed' },
 ];
 
+const PAGE_SIZE = 25;
+
 function formatDateTime(value) {
   if (!value) return '—';
-  return new Date(value).toLocaleString('en-IN', {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleString('en-IN', {
     day: '2-digit', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit',
+    hour: '2-digit', minute: '2-digit', timeZoneName: 'short',
   });
 }
 
@@ -22,6 +26,7 @@ function eventLabel(value) {
     booking_confirmed: 'Booking confirmed',
     booking_cancelled: 'Booking cancelled',
     booking_rescheduled: 'Booking rescheduled',
+    booking_management_link: 'Booking management link',
   }[value] || value || '—';
 }
 
@@ -45,59 +50,106 @@ function MetricCard({ label, value, helper }) {
 
 export default function NotificationDashboard() {
   const [status, setStatus] = useState('');
+  const [providerInput, setProviderInput] = useState('');
+  const [providerMessageId, setProviderMessageId] = useState('');
+  const [page, setPage] = useState(1);
+  const [refreshVersion, setRefreshVersion] = useState(0);
   const [stats, setStats] = useState(null);
-  const [notifications, setNotifications] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [result, setResult] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [requeueingId, setRequeueingId] = useState(null);
   const [error, setError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const mounted = useRef(false);
+  const requeueLock = useRef(false);
+  const viewKey = JSON.stringify([status, providerMessageId, page]);
+  const currentResult = result?.key === viewKey ? result : null;
+  const notifications = useMemo(() => currentResult?.rows || [], [currentResult]);
+  const loading = !currentResult && !error;
 
-  async function loadNotifications({ showSpinner = true } = {}) {
-    if (showSpinner) setLoading(true);
-    else setRefreshing(true);
-    setError('');
+  useEffect(() => {
+    mounted.current = true;
+    return () => { mounted.current = false; };
+  }, []);
 
-    try {
-      const [statsResponse, listResponse] = await Promise.all([
-        notificationsApi.getStats(),
-        notificationsApi.list({ status: status || undefined, limit: 100 }),
-      ]);
+  useEffect(() => {
+    if (requeueingId !== null) return undefined;
+    const controller = new AbortController();
+    let timer;
+    const { signal } = controller;
 
-      setStats(statsResponse.data);
-      setNotifications(listResponse.data || []);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-      setRefreshing(false);
+    async function load() {
+      setRefreshing(true);
+      setError('');
+      try {
+        const [statsResponse, listResponse] = await Promise.all([
+          notificationsApi.getStats(signal),
+          notificationsApi.list({
+            status: status || undefined, limit: PAGE_SIZE, page,
+            providerMessageId: providerMessageId || undefined, signal,
+          }),
+        ]);
+        if (signal.aborted) return;
+        const rows = listResponse.data || [];
+        setStats(statsResponse.data);
+        if (!rows.length && page > 1) {
+          setPage(page - 1);
+          return;
+        }
+        setResult({ key: viewKey, rows, hasNext: listResponse.pagination?.hasNext ?? false });
+      } catch (err) {
+        if (!signal.aborted) {
+          setError(err.message);
+          if (err.status === 401 || err.status === 403) {
+            setResult(null);
+            setStats(null);
+          }
+        }
+      } finally {
+        if (!signal.aborted) {
+          setRefreshing(false);
+          timer = window.setTimeout(load, 15000);
+        }
+      }
     }
-  }
+    load();
+    return () => {
+      controller.abort();
+      window.clearTimeout(timer);
+    };
+  }, [status, providerMessageId, page, viewKey, refreshVersion, requeueingId]);
 
   async function handleRequeue(notificationId) {
+    if (requeueLock.current) return;
+    requeueLock.current = true;
     setRequeueingId(notificationId);
-    setError('');
-
+    setActionError('');
     try {
       await notificationsApi.requeue(notificationId);
-      await loadNotifications({ showSpinner: false });
     } catch (err) {
-      setError(err.message);
+      if (mounted.current) setActionError(err.message);
     } finally {
-      setRequeueingId(null);
+      requeueLock.current = false;
+      if (mounted.current) setRequeueingId(null);
+      // Resuming the refresh effect reloads both the log and metrics.
     }
   }
 
-  useEffect(() => {
-    loadNotifications();
-  }, [status]);
+  function changeStatus(value) {
+    setStatus(value);
+    setPage(1);
+    setError('');
+    setActionError('');
+  }
 
-  useEffect(() => {
-    const intervalId = window.setInterval(() => {
-      loadNotifications({ showSpinner: false });
-    }, 15000);
-
-    return () => window.clearInterval(intervalId);
-  }, [status]);
+  function searchProvider(event) {
+    event.preventDefault();
+    setProviderMessageId(providerInput.trim());
+    setPage(1);
+    setError('');
+    setActionError('');
+    setRefreshVersion((value) => value + 1);
+  }
 
   const failedNotifications = useMemo(
     () => notifications.filter((item) => item.status === 'failed'),
@@ -119,7 +171,7 @@ export default function NotificationDashboard() {
           <button
             className="btn btn--secondary"
             type="button"
-            onClick={() => loadNotifications({ showSpinner: false })}
+            onClick={() => setRefreshVersion((value) => value + 1)}
             disabled={refreshing || requeueingId !== null}
           >
             {refreshing ? 'Refreshing…' : 'Refresh'}
@@ -133,7 +185,7 @@ export default function NotificationDashboard() {
               id="notification-status"
               className="form-input"
               value={status}
-              onChange={(event) => setStatus(event.target.value)}
+              onChange={(event) => changeStatus(event.target.value)}
               disabled={requeueingId !== null}
             >
               {STATUS_OPTIONS.map((option) => (
@@ -143,12 +195,29 @@ export default function NotificationDashboard() {
               ))}
             </select>
           </div>
+          <form onSubmit={searchProvider} className="notification-filter__provider">
+            <label className="form-label" htmlFor="notification-provider">Provider message ID</label>
+            <div className="notification-filter__controls">
+              <input id="notification-provider" className="form-input" value={providerInput}
+                maxLength={255} placeholder="Exact Resend message ID"
+                onChange={(event) => setProviderInput(event.target.value)}
+                disabled={requeueingId !== null} />
+              <button className="btn btn--secondary" type="submit" disabled={requeueingId !== null}>Search</button>
+              {providerMessageId && (
+                <button className="btn btn--secondary" type="button" disabled={requeueingId !== null}
+                  onClick={() => { setProviderInput(''); setProviderMessageId(''); setPage(1); setError(''); }}>
+                  Clear
+                </button>
+              )}
+            </div>
+          </form>
           <div className="notification-filter__summary">
             Auto-refreshes every 15 seconds.
           </div>
         </section>
 
-        {error ? <div className="alert alert--error">{error}</div> : null}
+        {error ? <div role="alert" className="alert alert--error">{error}</div> : null}
+        {actionError ? <div role="alert" className="alert alert--error">{actionError}</div> : null}
 
         {loading && !stats ? (
           <div className="loading-state">
@@ -158,10 +227,10 @@ export default function NotificationDashboard() {
         ) : (
           <>
             <section className="analytics-metrics-grid">
-              <MetricCard label="Total" value={stats?.total ?? 0} helper="All notification records" />
-              <MetricCard label="Queued" value={stats?.queued ?? 0} helper="Waiting for delivery" />
-              <MetricCard label="Sent" value={stats?.sent ?? 0} helper="Provider accepted" />
-              <MetricCard label="Failed" value={stats?.failed ?? 0} helper="Reached retry limit" />
+              <MetricCard label="Total" value={stats?.total ?? '—'} helper="All notification records" />
+              <MetricCard label="Queued" value={stats?.queued ?? '—'} helper="Waiting for delivery" />
+              <MetricCard label="Sent" value={stats?.sent ?? '—'} helper="Provider accepted" />
+              <MetricCard label="Failed" value={stats?.failed ?? '—'} helper="Reached retry limit" />
             </section>
 
             {failedNotifications.length ? (
@@ -176,17 +245,21 @@ export default function NotificationDashboard() {
                 <div>
                   <h2 className="dashboard-section__title">Delivery log</h2>
                   <p className="dashboard-section__subtitle">
-                    Showing up to 100 notifications, newest first.
+                    Page {page} · Up to {PAGE_SIZE} notifications, newest first.
                   </p>
                 </div>
               </div>
 
-              {notifications.length ? (
+              {loading ? (
+                <div className="loading-state" role="status">Loading delivery log…</div>
+              ) : notifications.length ? (
                 <div className="table-wrapper">
                   <table className="data-table notification-table" aria-label="Notification delivery log">
                     <thead>
                       <tr>
                         <th>Created</th>
+                        <th>Updated</th>
+                        <th>Sent</th>
                         <th>Booking</th>
                         <th>Event</th>
                         <th>Recipient</th>
@@ -201,6 +274,8 @@ export default function NotificationDashboard() {
                       {notifications.map((notification) => (
                         <tr key={notification.id}>
                           <td>{formatDateTime(notification.created_at)}</td>
+                          <td>{formatDateTime(notification.updated_at)}</td>
+                          <td>{formatDateTime(notification.sent_at)}</td>
                           <td className="notification-table__booking">
                             {notification.booking_ref || `#${notification.booking_id || '—'}`}
                           </td>
@@ -231,9 +306,18 @@ export default function NotificationDashboard() {
                 </div>
               ) : (
                 <div className="empty-state">
-                  <div className="empty-state__text">No notifications match the selected status.</div>
+                  <div className="empty-state__text">{error ? 'Delivery log unavailable. Refresh to try again.' : 'No notifications match the selected filters.'}</div>
                 </div>
               )}
+              <nav className="notification-pagination" aria-label="Notification pages">
+                <button className="btn btn--secondary" type="button"
+                  disabled={page === 1 || requeueingId !== null}
+                  onClick={() => { setPage(page - 1); setError(''); }}>Previous</button>
+                <span aria-live="polite">Page {page}</span>
+                <button className="btn btn--secondary" type="button"
+                  disabled={!currentResult?.hasNext || requeueingId !== null}
+                  onClick={() => { setPage(page + 1); setError(''); }}>Next</button>
+              </nav>
             </section>
           </>
         )}

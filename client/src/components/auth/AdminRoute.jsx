@@ -5,9 +5,7 @@ import { authApi } from '../../api';
 
 const CLERK_ENABLED = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
 
-function AdminRouteContent({ children }) {
-  const { isLoaded, isSignedIn } = useAuth();
-  const location = useLocation();
+function VerifyAdmin({ children, userId, orgId }) {
   const [role, setRole] = useState(null);
   const [loadingRole, setLoadingRole] = useState(true);
   const [error, setError] = useState('');
@@ -15,14 +13,13 @@ function AdminRouteContent({ children }) {
   useEffect(() => {
     let mounted = true;
 
-    if (!isSignedIn) {
-      setLoadingRole(false);
-      return undefined;
-    }
-
     authApi.me()
       .then((response) => {
-        if (mounted) setRole(response.data?.organization_role || null);
+        if (mounted) {
+          const account = response.data;
+          setRole(account?.user_id === userId && account?.organization_id === orgId
+            ? account.organization_role : null);
+        }
       })
       .catch((err) => {
         if (mounted) setError(err.message);
@@ -34,9 +31,9 @@ function AdminRouteContent({ children }) {
     return () => {
       mounted = false;
     };
-  }, [isSignedIn]);
+  }, [userId, orgId]);
 
-  if (!isLoaded || loadingRole) {
+  if (loadingRole) {
     return (
       <main className="page-main">
         <div className="container" style={{ paddingTop: 'var(--space-16)', textAlign: 'center' }}>
@@ -44,10 +41,6 @@ function AdminRouteContent({ children }) {
         </div>
       </main>
     );
-  }
-
-  if (!isSignedIn) {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />;
   }
 
   if (error) {
@@ -67,7 +60,7 @@ function AdminRouteContent({ children }) {
         <div className="container" style={{ paddingTop: 'var(--space-16)', textAlign: 'center' }}>
           <h1 className="page-title">Admin access required</h1>
           <p style={{ color: 'var(--color-text-muted)', marginTop: 'var(--space-4)' }}>
-            Your CrowdCast account can use staff operations, but slot management is restricted to administrators.
+            An administrator role in the active CrowdCast organization is required.
           </p>
         </div>
       </main>
@@ -75,6 +68,28 @@ function AdminRouteContent({ children }) {
   }
 
   return children;
+}
+
+function AdminRouteContent({ children }) {
+  const { isLoaded, isSignedIn, userId, sessionId, orgId, orgRole } = useAuth();
+  const location = useLocation();
+
+  if (!isLoaded) return <main className="page-main"><p>Checking admin permissions…</p></main>;
+  if (!isSignedIn) return <Navigate to="/login" replace state={{ from: location.pathname }} />;
+  if (!orgId || orgRole !== 'org:admin') {
+    return (
+      <main className="page-main">
+        <div className="container" style={{ paddingTop: 'var(--space-16)', textAlign: 'center' }}>
+          <h1 className="page-title">Admin access required</h1>
+          <p>An administrator role in the active CrowdCast organization is required.</p>
+        </div>
+      </main>
+    );
+  }
+
+  // Remount the verified route (including its data) whenever the active identity changes.
+  return <VerifyAdmin key={JSON.stringify([sessionId, userId, orgId, orgRole])}
+    userId={userId} orgId={orgId}>{children}</VerifyAdmin>;
 }
 
 export default function AdminRoute({ children }) {

@@ -98,9 +98,9 @@ export const analyticsApi = {
 };
 
 export const notificationsApi = {
-  list: ({ status, limit } = {}) =>
-    api.get('/notifications', { params: { status, limit } }),
-  getStats: () => api.get('/notifications/stats'),
+  list: ({ status, limit, page, providerMessageId, signal } = {}) =>
+    api.get('/notifications', { params: { status, limit, page, providerMessageId }, signal }),
+  getStats: (signal) => api.get('/notifications/stats', { signal }),
   requeue: (notificationId) => api.post(`/notifications/${notificationId}/requeue`),
 };
 
