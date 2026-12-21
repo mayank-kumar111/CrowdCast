@@ -16,8 +16,8 @@ describe('closed-slot status preservation', () => {
 
     expect(client.query).toHaveBeenCalledTimes(1);
     expect(client.query).toHaveBeenCalledWith(
-      'SELECT booked_count, capacity, status FROM slots WHERE id = $1',
-      [77],
+      expect.stringContaining('WHERE id = $1 AND location_id = COALESCE($2::bigint'),
+      [77, null],
     );
   });
 
@@ -32,8 +32,8 @@ describe('closed-slot status preservation', () => {
 
     expect(client.query).toHaveBeenNthCalledWith(
       2,
-      'UPDATE slots SET status = $1 WHERE id = $2',
-      ['almost_full', 78],
+      expect.stringContaining('WHERE id = $2 AND location_id = COALESCE($3::bigint'),
+      ['almost_full', 78, null],
     );
   });
 });

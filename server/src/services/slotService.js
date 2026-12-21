@@ -1,6 +1,7 @@
 'use strict';
 
 const db = require('../db/pool');
+const { locationScope } = require('../db/locationScope');
 
 /**
  * Compute slot status based on booked_count and capacity.
@@ -16,14 +17,14 @@ function computeStatus(booked, capacity) {
  * List slots, optionally filtered by date.
  * Excludes 'closed' slots unless explicitly requested.
  */
-async function listSlots({ date, includeAll = false } = {}) {
+async function listSlots({ date, includeAll = false, locationId = null } = {}) {
   let text = `
     SELECT id, date, start_time, end_time, capacity, booked_count, status, created_at
     FROM slots
   `;
-  const params = [];
+  const params = [locationId];
 
-  const conditions = [];
+  const conditions = [`location_id = ${locationScope(1)}`];
   if (date) {
     params.push(date);
     conditions.push(`date = $${params.length}`);
@@ -43,10 +44,10 @@ async function listSlots({ date, includeAll = false } = {}) {
 /**
  * Get a single slot by ID.
  */
-async function getSlotById(id) {
+async function getSlotById(id, locationId = null) {
   const { rows } = await db.query(
-    'SELECT * FROM slots WHERE id = $1',
-    [id]
+    `SELECT * FROM slots WHERE id = $1 AND location_id = ${locationScope(2)}`,
+    [id, locationId]
   );
   return rows[0] || null;
 }
@@ -55,12 +56,12 @@ async function getSlotById(id) {
  * Create a new slot.
  * Checks for duplicate (date, start_time) and invalid time range.
  */
-async function createSlot({ date, start_time, end_time, capacity }) {
+async function createSlot({ date, start_time, end_time, capacity }, locationId = null) {
   const { rows } = await db.query(
-    `INSERT INTO slots (date, start_time, end_time, capacity, booked_count, status)
-     VALUES ($1, $2, $3, $4, 0, 'available')
+    `INSERT INTO slots (date, start_time, end_time, capacity, booked_count, status, location_id)
+     VALUES ($1, $2, $3, $4, 0, 'available', ${locationScope(5)})
      RETURNING *`,
-    [date, start_time, end_time, capacity]
+    [date, start_time, end_time, capacity, locationId]
   );
   return rows[0];
 }
@@ -68,10 +69,10 @@ async function createSlot({ date, start_time, end_time, capacity }) {
 /**
  * Update a slot's status explicitly (admin override).
  */
-async function updateSlotStatus(id, status) {
+async function updateSlotStatus(id, status, locationId = null) {
   const { rows } = await db.query(
-    `UPDATE slots SET status = $1 WHERE id = $2 RETURNING *`,
-    [status, id]
+    `UPDATE slots SET status = $1 WHERE id = $2 AND location_id = ${locationScope(3)} RETURNING *`,
+    [status, id, locationId]
   );
   return rows[0] || null;
 }
@@ -81,10 +82,10 @@ async function updateSlotStatus(id, status) {
  * Called after any booking mutation.
  * Must be called within an existing client transaction.
  */
-async function refreshSlotStatus(client, slotId) {
+async function refreshSlotStatus(client, slotId, locationId = null) {
   const { rows } = await client.query(
-    'SELECT booked_count, capacity, status FROM slots WHERE id = $1',
-    [slotId]
+    `SELECT booked_count, capacity, status FROM slots WHERE id = $1 AND location_id = ${locationScope(2)}`,
+    [slotId, locationId]
   );
   if (!rows.length) return;
   const { booked_count, capacity, status } = rows[0];
@@ -93,7 +94,7 @@ async function refreshSlotStatus(client, slotId) {
   if (status === 'closed') return;
 
   const newStatus = computeStatus(booked_count, capacity);
-  await client.query('UPDATE slots SET status = $1 WHERE id = $2', [newStatus, slotId]);
+  await client.query(`UPDATE slots SET status = $1 WHERE id = $2 AND location_id = ${locationScope(3)}`, [newStatus, slotId, locationId]);
 }
 
 module.exports = {

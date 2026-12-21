@@ -16,18 +16,19 @@ const listNotifications = asyncHandler(async (req, res) => {
     limit: req.query.limit,
     page: req.query.page,
     providerMessageId: req.query.providerMessageId,
+    locationId: req.tenant?.locationId,
   });
 
   res.json({ success: true, data: notifications, pagination });
 });
 
 const getNotificationStats = asyncHandler(async (req, res) => {
-  const stats = await notificationService.getNotificationStats(db);
+  const stats = await notificationService.getNotificationStats(db, req.tenant?.locationId);
   res.json({ success: true, data: stats });
 });
 
 const getNotificationHealth = asyncHandler(async (req, res) => {
-  const queue = await notificationService.getNotificationOperationalHealth(db);
+  const queue = await notificationService.getNotificationOperationalHealth(db, req.tenant?.locationId);
   // Read persisted metrics from the dedicated worker process, not this API process.
   const worker = await getNotificationWorkerHealth(db);
   const alerts = buildNotificationAlerts(queue, worker);
@@ -52,7 +53,7 @@ const requeueNotification = asyncHandler(async (req, res) => {
 
   // BIGSERIAL IDs can exceed JavaScript's safe integer range.
   const notificationId = req.params.notificationId;
-  const result = await notificationService.requeueFailedNotification(db, notificationId);
+  const result = await notificationService.requeueFailedNotification(db, notificationId, req.tenant?.locationId);
 
   if (result.notFound) {
     return res.status(404).json({

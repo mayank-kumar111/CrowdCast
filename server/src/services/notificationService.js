@@ -1,5 +1,7 @@
 'use strict';
 
+const { locationScope } = require('../db/locationScope');
+
 const EVENT_CONFIG = {
   booking_confirmed: {
     subject: (booking) => `Science Express booking confirmed — ${booking.booking_ref}`,
@@ -44,22 +46,22 @@ function getRecipientEmail(booking) {
   return booking.visitor_email || booking.school_email || null;
 }
 
-async function queueBookingNotification(client, bookingId, eventType) {
+async function queueBookingNotification(client, bookingId, eventType, locationId = null) {
   if (process.env.NODE_ENV === 'test') return { skipped: true };
 
   const config = EVENT_CONFIG[eventType];
   if (!config) throw new Error(`Unsupported notification event type: ${eventType}`);
 
   const result = await client.query(
-    `SELECT b.id, b.booking_ref, b.visitor_count, b.confirmation_code, b.updated_at,
+    `SELECT b.id, b.location_id, b.booking_ref, b.visitor_count, b.confirmation_code, b.updated_at,
             s.date AS slot_date, s.start_time AS slot_start_time, s.end_time AS slot_end_time,
             v.email AS visitor_email, sg.school_email
        FROM bookings b
-       JOIN slots s ON s.id = b.slot_id
-       LEFT JOIN visitors v ON v.id = b.visitor_id
-       LEFT JOIN school_groups sg ON sg.id = b.school_group_id
-      WHERE b.id = $1`,
-    [bookingId]
+       JOIN slots s ON s.id = b.slot_id AND s.location_id = b.location_id
+       LEFT JOIN visitors v ON v.id = b.visitor_id AND v.location_id = b.location_id
+       LEFT JOIN school_groups sg ON sg.id = b.school_group_id AND sg.location_id = b.location_id
+      WHERE b.id = $1 AND b.location_id = ${locationScope(2)}`,
+    [bookingId, locationId]
   );
 
   if (!result.rows.length) throw new Error('Booking not found while creating notification.');
@@ -80,28 +82,29 @@ async function queueBookingNotification(client, bookingId, eventType) {
 
   const inserted = await client.query(
     `INSERT INTO notifications
-       (booking_id, channel, event_type, recipient_email, subject, body_text, status, attempts, notification_key)
-     VALUES ($1, 'email', $2, $3, $4, $5, 'queued', 0, $6)
+       (booking_id, channel, event_type, recipient_email, subject, body_text, status, attempts, notification_key, location_id)
+     VALUES ($1, 'email', $2, $3, $4, $5, 'queued', 0, $6, $7)
      ON CONFLICT (notification_key) DO NOTHING
      RETURNING id, booking_id, event_type, recipient_email, subject, status, attempts, created_at`,
-    [booking.id, eventType, recipientEmail, subject, bodyText, notificationKey]
+    [booking.id, eventType, recipientEmail, subject, bodyText, notificationKey, booking.location_id]
   );
 
   return inserted.rows.length ? { queued: true, notification: inserted.rows[0] } : { duplicate: true };
 }
 
-async function getNotificationStats(db) {
+async function getNotificationStats(db, locationId = null) {
   const { rows } = await db.query(
     `SELECT COUNT(*)::INTEGER AS total,
             COUNT(*) FILTER (WHERE status = 'queued')::INTEGER AS queued,
             COUNT(*) FILTER (WHERE status = 'sent')::INTEGER AS sent,
             COUNT(*) FILTER (WHERE status = 'failed')::INTEGER AS failed
-       FROM notifications`
+       FROM notifications WHERE location_id = ${locationScope(1)}`,
+    [locationId]
   );
   return rows[0];
 }
 
-async function getNotificationOperationalHealth(db) {
+async function getNotificationOperationalHealth(db, locationId = null) {
   const { rows } = await db.query(
     `SELECT COUNT(*)::INTEGER AS total,
             COUNT(*) FILTER (WHERE status = 'queued')::INTEGER AS queued,
@@ -110,7 +113,8 @@ async function getNotificationOperationalHealth(db) {
             MIN(created_at) FILTER (WHERE status = 'queued') AS oldest_queued_at,
             MAX(sent_at) AS latest_sent_at,
             MAX(updated_at) AS latest_updated_at
-       FROM notifications`
+       FROM notifications WHERE location_id = ${locationScope(1)}`,
+    [locationId]
   );
 
   const queue = rows[0] || {
@@ -126,9 +130,9 @@ async function getNotificationOperationalHealth(db) {
   return queue;
 }
 
-async function listNotifications(db, { status, limit = 50, page = 1, providerMessageId } = {}) {
-  const values = [];
-  const conditions = [];
+async function listNotifications(db, { status, limit = 50, page = 1, providerMessageId, locationId = null } = {}) {
+  const values = [locationId];
+  const conditions = [`n.location_id = ${locationScope(1)}`];
 
   if (status) {
     values.push(status);
@@ -150,7 +154,7 @@ async function listNotifications(db, { status, limit = 50, page = 1, providerMes
             n.recipient_email, n.subject, n.body_text, n.status, n.attempts,
             n.provider_message_id, n.last_error, n.created_at, n.sent_at, n.updated_at
        FROM notifications n
-       LEFT JOIN bookings b ON b.id = n.booking_id
+       LEFT JOIN bookings b ON b.id = n.booking_id AND b.location_id = n.location_id
        ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
       ORDER BY n.created_at DESC, n.id DESC
       LIMIT $${values.length - 1} OFFSET $${values.length}`,
@@ -167,7 +171,7 @@ async function listNotifications(db, { status, limit = 50, page = 1, providerMes
   };
 }
 
-async function requeueFailedNotification(db, notificationId) {
+async function requeueFailedNotification(db, notificationId, locationId = null) {
   // The project DB adapter exposes getClient(); also accept a native pg Pool.
   const getClient = typeof db.getClient === 'function'
     ? db.getClient.bind(db)
@@ -181,8 +185,8 @@ async function requeueFailedNotification(db, notificationId) {
     await client.query('BEGIN');
 
     const { rows } = await client.query(
-      'SELECT id, status FROM notifications WHERE id = $1 FOR UPDATE',
-      [notificationId]
+      `SELECT id, status FROM notifications WHERE id = $1 AND location_id = ${locationScope(2)} FOR UPDATE`,
+      [notificationId, locationId]
     );
 
     if (!rows.length) {
@@ -201,9 +205,9 @@ async function requeueFailedNotification(db, notificationId) {
       'UPDATE notifications ' +
       'SET status = \'queued\', attempts = 0, last_error = NULL, ' +
       'provider_message_id = NULL, sent_at = NULL ' +
-      'WHERE id = $1 ' +
+      `WHERE id = $1 AND location_id = ${locationScope(2)} ` +
       'RETURNING id, booking_id, event_type, recipient_email, subject, status, attempts, created_at, updated_at',
-      [notificationId]
+      [notificationId, locationId]
     );
 
     await client.query('COMMIT');

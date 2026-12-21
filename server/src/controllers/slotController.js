@@ -25,7 +25,7 @@ const createSlot = asyncHandler(async (req, res) => {
     return res.status(422).json({ success: false, errors: errors.array() });
   }
   const { date, start_time, end_time, capacity } = req.body;
-  const slot = await slotService.createSlot({ date, start_time, end_time, capacity });
+  const slot = await slotService.createSlot({ date, start_time, end_time, capacity }, req.tenant?.locationId);
   res.status(201).json({ success: true, data: slot });
 });
 
@@ -34,7 +34,7 @@ const updateSlotStatus = asyncHandler(async (req, res) => {
   if (!errors.isEmpty()) {
     return res.status(422).json({ success: false, errors: errors.array() });
   }
-  const slot = await slotService.updateSlotStatus(req.params.id, req.body.status);
+  const slot = await slotService.updateSlotStatus(req.params.id, req.body.status, req.tenant?.locationId);
   if (!slot) return res.status(404).json({ success: false, message: 'Slot not found.' });
   res.json({ success: true, data: slot });
 });

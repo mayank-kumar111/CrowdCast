@@ -73,7 +73,7 @@ describe('Notifications API', () => {
       status: 'queued',
       limit: '20',
       page: undefined,
-      providerMessageId: undefined,
+      providerMessageId: undefined, locationId: undefined,
     });
   });
 
@@ -87,7 +87,7 @@ describe('Notifications API', () => {
     expect(res.body.pagination).toEqual({ page: 2, limit: 10, hasNext: true });
     expect(res.body.data).toEqual([{ id: '1', provider_message_id: 'resend-test' }]);
     expect(notificationService.listNotifications).toHaveBeenCalledWith(expect.anything(), {
-      status: 'sent', page: '2', limit: '10', providerMessageId: 'resend-test',
+      status: 'sent', page: '2', limit: '10', providerMessageId: 'resend-test', locationId: undefined,
     });
   });
 
@@ -131,7 +131,7 @@ describe('Notifications API', () => {
     expect(res.body.data.queue.queued).toBe(1);
     expect(res.body.data.worker.lastRunStatus).toBe('success');
     expect(res.body.data.process.pid).toBe(process.pid);
-    expect(notificationService.getNotificationOperationalHealth).toHaveBeenCalledWith(expect.anything());
+    expect(notificationService.getNotificationOperationalHealth).toHaveBeenCalledWith(expect.anything(), undefined);
     expect(workerHeartbeat.getNotificationWorkerHealth).toHaveBeenCalledTimes(1);
     expect(res.body.data.alerts).toEqual([]);
     expect(operationalAlerts.buildNotificationAlerts).toHaveBeenCalledWith(
@@ -158,7 +158,7 @@ describe('Notifications API', () => {
     expect(res.body.data.attempts).toBe(0);
     expect(notificationService.requeueFailedNotification).toHaveBeenCalledWith(
       expect.anything(),
-      '17'
+      '17', undefined
     );
   });
 
@@ -171,7 +171,7 @@ describe('Notifications API', () => {
     expect(res.body.success).toBe(false);
     expect(notificationService.requeueFailedNotification).toHaveBeenCalledWith(
       expect.anything(),
-      '999999'
+      '999999', undefined
     );
   });
 
@@ -199,7 +199,7 @@ describe('Notifications API', () => {
     notificationService.requeueFailedNotification.mockResolvedValue({ notification: { id: '9007199254740993', status: 'queued' } });
     const res = await request(app).post('/api/notifications/9007199254740993/requeue');
     expect(res.status).toBe(200);
-    expect(notificationService.requeueFailedNotification).toHaveBeenCalledWith(expect.anything(), '9007199254740993');
+    expect(notificationService.requeueFailedNotification).toHaveBeenCalledWith(expect.anything(), '9007199254740993', undefined);
   });
 
   test.each(['0', '-1', '1.5', '9223372036854775808'])('rejects out-of-range or malformed bigint %s', async (id) => {
