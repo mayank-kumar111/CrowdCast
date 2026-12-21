@@ -53,7 +53,11 @@ function startNotificationWorker({
 } = {}) {
   if (process.env.NODE_ENV === 'test') return null;
 
-  const interval = Number(intervalMs) > 0 ? Number(intervalMs) : 15000;
+  const configuredInterval = Number(intervalMs);
+  // Node's timer silently falls back to 1ms for values outside this range.
+  const interval = Number.isSafeInteger(configuredInterval)
+    && configuredInterval >= 1 && configuredInterval <= 2147483647
+    ? configuredInterval : 15000;
   workerMetrics.markWorkerStarted(interval);
 
   let stopped = false;

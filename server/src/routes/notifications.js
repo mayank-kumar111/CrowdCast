@@ -26,8 +26,10 @@ router.post(
   '/:notificationId/requeue',
   requireAdminAccess,
   [
-    param('notificationId').isInt({ min: 1 })
-      .withMessage('notificationId must be a positive integer.'),
+    param('notificationId').matches(/^[1-9][0-9]{0,18}$/)
+      .withMessage('notificationId must be a positive PostgreSQL bigint.').bail()
+      .custom((id) => BigInt(id) <= 9223372036854775807n)
+      .withMessage('notificationId must be a positive PostgreSQL bigint.'),
   ],
   controller.requeueNotification
 );

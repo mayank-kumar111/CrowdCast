@@ -131,7 +131,7 @@ describe('Notifications API', () => {
     expect(res.body.data.attempts).toBe(0);
     expect(notificationService.requeueFailedNotification).toHaveBeenCalledWith(
       expect.anything(),
-      17
+      '17'
     );
   });
 
@@ -144,7 +144,7 @@ describe('Notifications API', () => {
     expect(res.body.success).toBe(false);
     expect(notificationService.requeueFailedNotification).toHaveBeenCalledWith(
       expect.anything(),
-      999999
+      '999999'
     );
   });
 
@@ -165,6 +165,19 @@ describe('Notifications API', () => {
 
     expect(res.status).toBe(422);
     expect(res.body.success).toBe(false);
+    expect(notificationService.requeueFailedNotification).not.toHaveBeenCalled();
+  });
+
+  test('preserves a notification ID beyond the JavaScript safe integer limit', async () => {
+    notificationService.requeueFailedNotification.mockResolvedValue({ notification: { id: '9007199254740993', status: 'queued' } });
+    const res = await request(app).post('/api/notifications/9007199254740993/requeue');
+    expect(res.status).toBe(200);
+    expect(notificationService.requeueFailedNotification).toHaveBeenCalledWith(expect.anything(), '9007199254740993');
+  });
+
+  test.each(['0', '-1', '1.5', '9223372036854775808'])('rejects out-of-range or malformed bigint %s', async (id) => {
+    const res = await request(app).post('/api/notifications/' + id + '/requeue');
+    expect(res.status).toBe(422);
     expect(notificationService.requeueFailedNotification).not.toHaveBeenCalled();
   });
 
