@@ -1,6 +1,7 @@
 'use strict';
 
 const { getAuth } = require('@clerk/express');
+const { requireLegacyTenantWhenEnabled } = require('./tenantContext');
 
 /**
  * Require a valid Clerk session.
@@ -70,7 +71,7 @@ function requireOrganizationRole(...allowedRoles) {
     }
 
     req.clerkAuth = auth;
-    next();
+    return requireLegacyTenantWhenEnabled(req, res, next);
   };
 }
 
