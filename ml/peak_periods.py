@@ -101,7 +101,8 @@ def get_peak_period_predictions(
                     WHERE b.status NOT IN ('cancelled', 'completed')
                 ), 0)::INTEGER AS booked_visitors
             FROM slots s
-            LEFT JOIN bookings b ON b.slot_id = s.id
+            LEFT JOIN bookings b ON b.slot_id = s.id AND b.location_id = s.location_id
+            JOIN locations l ON l.id = s.location_id AND l.slug = 'science-express' AND l.status = 'legacy'
             WHERE s.date >= CURRENT_DATE
               AND s.date < CURRENT_DATE + %s
               AND s.status <> 'closed'

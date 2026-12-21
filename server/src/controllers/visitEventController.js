@@ -8,12 +8,12 @@ const recordEvent = asyncHandler(async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) return res.status(422).json({ success: false, errors: errors.array() });
 
-  const event = await service.recordEvent(req.body);
+  const event = await service.recordEvent(req.body, req.tenant?.locationId);
   res.status(201).json({ success: true, data: event });
 });
 
 const getBookingVisitStatus = asyncHandler(async (req, res) => {
-  const events = await service.getBookingVisitStatus(req.params.ref);
+  const events = await service.getBookingVisitStatus(req.params.ref, req.tenant?.locationId);
   if (!events.length) return res.status(404).json({ success: false, message: 'Booking or visit events not found.' });
   res.json({ success: true, data: { booking_ref: events[0].booking_ref, events } });
 });
@@ -22,7 +22,7 @@ const getLiveCrowd = asyncHandler(async (req, res) => {
   const errors = validationResult(req);
   if (!errors.isEmpty()) return res.status(422).json({ success: false, errors: errors.array() });
 
-  const data = await service.getLiveCrowd({ date: req.query.date || null });
+  const data = await service.getLiveCrowd({ date: req.query.date || null, locationId: req.tenant?.locationId });
   res.json({ success: true, data });
 });
 

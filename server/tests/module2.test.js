@@ -43,11 +43,14 @@ afterAll(async () => {
   await pool.end();
 });
 
-test('checks a booking in', async () => {
-  const res = await request(app).post('/api/visit-events').send({
-    booking_ref: bookingRef, event_type: 'entry', source: 'scanner',
-  });
-  expect(res.status).toBe(201);
+test('concurrent entry scans check a booking in exactly once', async () => {
+  const responses = await Promise.all([1, 2].map(() =>
+    request(app).post('/api/visit-events').send({
+      booking_ref: bookingRef, event_type: 'entry', source: 'scanner',
+    })
+  ));
+  expect(responses.map(r => r.status).sort()).toEqual([201, 409]);
+  const res = responses.find(r => r.status === 201);
   expect(res.body.data.event_type).toBe('entry');
   expect(res.body.data.visitor_count).toBe(4);
 });
@@ -73,11 +76,14 @@ test('does not count visits from non-current slot dates in current crowd', async
   expect(res.body.data.slots.some((slot) => slot.id === slotId)).toBe(false);
 });
 
-test('checks a booking out', async () => {
-  const res = await request(app).post('/api/visit-events').send({
-    booking_ref: bookingRef, event_type: 'exit',
-  });
-  expect(res.status).toBe(201);
+test('concurrent exit scans complete the booking exactly once', async () => {
+  const responses = await Promise.all([1, 2].map(() =>
+    request(app).post('/api/visit-events').send({
+      booking_ref: bookingRef, event_type: 'exit',
+    })
+  ));
+  expect(responses.map(r => r.status).sort()).toEqual([201, 409]);
+  const res = responses.find(r => r.status === 201);
   expect(res.body.data.event_type).toBe('exit');
 
   const completed = await pool.query(
@@ -85,7 +91,7 @@ test('checks a booking out', async () => {
     [bookingRef]
   );
   expect(completed.rows[0].status).toBe('completed');
-  expect(Number(completed.rows[0].management_version)).toBeGreaterThanOrEqual(2);
+  expect(Number(completed.rows[0].management_version)).toBe(2);
 });
 
 test('prevents exit before a new entry', async () => {

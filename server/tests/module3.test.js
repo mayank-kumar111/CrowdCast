@@ -45,7 +45,7 @@ describe('Visitor Flow Prediction API', () => {
     expect(res.body.data.slot_id).toBe(10);
     expect(res.body.data.predicted_visitors).toBe(19.55);
     expect(res.body.data.crowd_level).toBe('Available');
-    expect(slotPredictionService.getSlotPrediction).toHaveBeenCalledWith('10');
+    expect(slotPredictionService.getSlotPrediction).toHaveBeenCalledWith('10', undefined);
   });
 
   test('returns 404 when the requested slot does not exist', async () => {
@@ -111,6 +111,7 @@ describe('Visitor Flow Prediction API', () => {
     expect(slotPredictionService.getPeakPeriods).toHaveBeenCalledWith({
       date: '2026-10-20',
       limit: 5,
+      locationId: undefined,
     });
   });
 

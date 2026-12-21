@@ -57,7 +57,7 @@ describe('Staff Dashboard API', () => {
     expect(res.body.success).toBe(true);
     expect(res.body.data.metrics.current_crowd).toBe(24);
     expect(res.body.data.slots[0].crowd_level).toBe('Available');
-    expect(dashboardService.getDashboardSummary).toHaveBeenCalledWith('2099-12-03');
+    expect(dashboardService.getDashboardSummary).toHaveBeenCalledWith('2099-12-03', undefined);
   });
 
   test('rejects a missing date', async () => {

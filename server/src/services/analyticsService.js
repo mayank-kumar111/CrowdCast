@@ -1,6 +1,7 @@
 'use strict';
 
 const db = require('../db/pool');
+const { locationScope } = require('../db/locationScope');
 
 function percent(numerator, denominator) {
   if (!denominator) return 0;
@@ -11,7 +12,7 @@ function percent(numerator, denominator) {
  * Build historical visitor analytics from the existing slots, bookings,
  * and visit_events tables. No additional analytics table is required.
  */
-async function getAnalyticsSummary(fromDate, toDate) {
+async function getAnalyticsSummary(fromDate, toDate, locationId = null) {
   const [dailyResult, slotsResult, hoursResult] = await Promise.all([
     db.query(
       `WITH booking_daily AS (
@@ -21,8 +22,8 @@ async function getAnalyticsSummary(fromDate, toDate) {
            COUNT(b.id) FILTER (WHERE b.status = 'cancelled')::INTEGER AS cancelled_bookings,
            COALESCE(SUM(b.visitor_count) FILTER (WHERE b.status <> 'cancelled'), 0)::INTEGER AS booked_visitors
          FROM slots s
-         LEFT JOIN bookings b ON b.slot_id = s.id
-         WHERE s.date BETWEEN $1 AND $2
+         LEFT JOIN bookings b ON b.slot_id = s.id AND b.location_id = s.location_id
+         WHERE s.date BETWEEN $1 AND $2 AND s.location_id = ${locationScope(3)}
          GROUP BY s.date
        ),
        entry_daily AS (
@@ -30,9 +31,9 @@ async function getAnalyticsSummary(fromDate, toDate) {
            s.date,
            COALESCE(SUM(e.visitor_count) FILTER (WHERE e.event_type = 'entry'), 0)::INTEGER AS actual_visitors
          FROM slots s
-         LEFT JOIN bookings b ON b.slot_id = s.id
-         LEFT JOIN visit_events e ON e.booking_id = b.id
-         WHERE s.date BETWEEN $1 AND $2
+         LEFT JOIN bookings b ON b.slot_id = s.id AND b.location_id = s.location_id
+         LEFT JOIN visit_events e ON e.booking_id = b.id AND e.location_id = b.location_id
+         WHERE s.date BETWEEN $1 AND $2 AND s.location_id = ${locationScope(3)}
          GROUP BY s.date
        ),
        capacity_daily AS (
@@ -40,7 +41,7 @@ async function getAnalyticsSummary(fromDate, toDate) {
            date,
            COALESCE(SUM(capacity), 0)::INTEGER AS capacity
          FROM slots
-         WHERE date BETWEEN $1 AND $2
+         WHERE date BETWEEN $1 AND $2 AND location_id = ${locationScope(3)}
          GROUP BY date
        )
        SELECT
@@ -54,7 +55,7 @@ async function getAnalyticsSummary(fromDate, toDate) {
        LEFT JOIN booking_daily b ON b.date = c.date
        LEFT JOIN entry_daily e ON e.date = c.date
        ORDER BY c.date`,
-      [fromDate, toDate]
+      [fromDate, toDate, locationId]
     ),
     db.query(
       `WITH booking_metrics AS (
@@ -63,8 +64,8 @@ async function getAnalyticsSummary(fromDate, toDate) {
            COUNT(b.id) FILTER (WHERE b.status <> 'cancelled')::INTEGER AS total_bookings,
            COALESCE(SUM(b.visitor_count) FILTER (WHERE b.status <> 'cancelled'), 0)::INTEGER AS booked_visitors
          FROM slots s
-         LEFT JOIN bookings b ON b.slot_id = s.id
-         WHERE s.date BETWEEN $1 AND $2
+         LEFT JOIN bookings b ON b.slot_id = s.id AND b.location_id = s.location_id
+         WHERE s.date BETWEEN $1 AND $2 AND s.location_id = ${locationScope(3)}
          GROUP BY s.id
        ),
        entry_metrics AS (
@@ -72,9 +73,9 @@ async function getAnalyticsSummary(fromDate, toDate) {
            b.slot_id,
            COALESCE(SUM(e.visitor_count) FILTER (WHERE e.event_type = 'entry'), 0)::INTEGER AS actual_visitors
          FROM bookings b
-         LEFT JOIN visit_events e ON e.booking_id = b.id
-         JOIN slots s ON s.id = b.slot_id
-         WHERE s.date BETWEEN $1 AND $2
+         LEFT JOIN visit_events e ON e.booking_id = b.id AND e.location_id = b.location_id
+         JOIN slots s ON s.id = b.slot_id AND s.location_id = b.location_id
+         WHERE s.date BETWEEN $1 AND $2 AND s.location_id = ${locationScope(3)}
          GROUP BY b.slot_id
        )
        SELECT
@@ -89,17 +90,17 @@ async function getAnalyticsSummary(fromDate, toDate) {
        FROM slots s
        LEFT JOIN booking_metrics b ON b.slot_id = s.id
        LEFT JOIN entry_metrics e ON e.slot_id = s.id
-       WHERE s.date BETWEEN $1 AND $2
+       WHERE s.date BETWEEN $1 AND $2 AND s.location_id = ${locationScope(3)}
        ORDER BY s.date, s.start_time`,
-      [fromDate, toDate]
+      [fromDate, toDate, locationId]
     ),
     db.query(
       `WITH slot_hours AS (
          SELECT
-           id AS slot_id,
+           id AS slot_id, location_id,
            EXTRACT(HOUR FROM start_time)::INTEGER AS start_hour
          FROM slots
-         WHERE date BETWEEN $1 AND $2
+         WHERE date BETWEEN $1 AND $2 AND location_id = ${locationScope(3)}
        ),
        booking_hours AS (
          SELECT
@@ -107,7 +108,7 @@ async function getAnalyticsSummary(fromDate, toDate) {
            COUNT(b.id) FILTER (WHERE b.status <> 'cancelled')::INTEGER AS total_bookings,
            COALESCE(SUM(b.visitor_count) FILTER (WHERE b.status <> 'cancelled'), 0)::INTEGER AS booked_visitors
          FROM bookings b
-         JOIN slot_hours h ON h.slot_id = b.slot_id
+         JOIN slot_hours h ON h.slot_id = b.slot_id AND h.location_id = b.location_id
          GROUP BY b.slot_id
        ),
        entry_hours AS (
@@ -115,8 +116,8 @@ async function getAnalyticsSummary(fromDate, toDate) {
            b.slot_id,
            COALESCE(SUM(e.visitor_count) FILTER (WHERE e.event_type = 'entry'), 0)::INTEGER AS actual_visitors
          FROM bookings b
-         JOIN slot_hours h ON h.slot_id = b.slot_id
-         LEFT JOIN visit_events e ON e.booking_id = b.id
+         JOIN slot_hours h ON h.slot_id = b.slot_id AND h.location_id = b.location_id
+         LEFT JOIN visit_events e ON e.booking_id = b.id AND e.location_id = b.location_id
          GROUP BY b.slot_id
        )
        SELECT
@@ -130,7 +131,7 @@ async function getAnalyticsSummary(fromDate, toDate) {
        GROUP BY h.start_hour
        ORDER BY actual_visitors DESC, booked_visitors DESC, h.start_hour ASC
        LIMIT 10`,
-      [fromDate, toDate]
+      [fromDate, toDate, locationId]
     ),
   ]);
 

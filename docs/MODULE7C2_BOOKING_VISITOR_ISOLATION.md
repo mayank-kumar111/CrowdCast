@@ -64,7 +64,7 @@ token scheme or ticket confirmation-code policy.
 The original response fields and route paths remain. A valid legacy booking
 continues to work; the earlier response privacy whitelists remain. Public
 routes have no implied Clerk tenant membership; no new admin access is added.
-Ticket scanning/entry-exit mutations and analytics are separate 7C.3 work.
+Ticket scanning/entry-exit mutations and analytics are addressed in [7C.3](./MODULE7C3_SCANNING_ANALYTICS_ML_ISOLATION.md).
 
 ## Deployment and rollback
 
@@ -93,8 +93,7 @@ draft-only check before simulating removal solely in the throwaway schema.
 Concurrency tests use actual PostgreSQL connections and reserved fake emails.
 No real email or provider call is needed.
 
-Remaining prior to multi-tenant activation: scoped scan/events, ticket
-verification workflow, analytics, prediction/ML pipeline, notification
+Remaining prior to multi-tenant activation: per-location prediction/ML models, notification
 delivery worker, composite location foreign keys (including owner references),
 location-aware slot uniqueness, database role/RLS design, provisioning and
 end-to-end staging validation. The service-level scope checks are not a

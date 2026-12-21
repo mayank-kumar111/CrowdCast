@@ -17,7 +17,7 @@ const getAnalyticsSummary = asyncHandler(async (req, res) => {
     });
   }
 
-  const data = await analyticsService.getAnalyticsSummary(req.query.from, req.query.to);
+  const data = await analyticsService.getAnalyticsSummary(req.query.from, req.query.to, req.tenant?.locationId);
   res.json({ success: true, data });
 });
 

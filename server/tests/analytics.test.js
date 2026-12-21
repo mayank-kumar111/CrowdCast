@@ -48,7 +48,7 @@ describe('Analytics API', () => {
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
     expect(res.body.data.summary.actual_visitors).toBe(98);
-    expect(analyticsService.getAnalyticsSummary).toHaveBeenCalledWith('2099-12-01', '2099-12-03');
+    expect(analyticsService.getAnalyticsSummary).toHaveBeenCalledWith('2099-12-01', '2099-12-03', undefined);
   });
 
   test('rejects missing date range values', async () => {
