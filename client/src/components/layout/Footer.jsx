@@ -19,6 +19,7 @@ export default function Footer() {
           <div>
             <p className="site-footer__links-heading">Book a Visit</p>
             <ul className="site-footer__links">
+              <li><Link to="/venues" className="site-footer__link">Explore Venues</Link></li>
               <li><Link to="/register" className="site-footer__link">Individual Booking</Link></li>
               <li><Link to="/school-register" className="site-footer__link">School Group Booking</Link></li>
               <li><Link to="/slots" className="site-footer__link">View Available Slots</Link></li>

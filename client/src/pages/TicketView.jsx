@@ -1,3 +1,4 @@
+import { useVenue, venuePath } from '../utils/venueContext';
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { QRCodeSVG } from 'qrcode.react';
@@ -9,20 +10,21 @@ import Button from '../components/ui/Button';
 import { formatDate, formatSlotTime, bookingTypeLabel } from '../utils/formatters';
 
 export default function TicketView() {
+  const { slug, name: venueName } = useVenue();
   const { confirmationCode } = useParams();
-  const [ticket, setTicket] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  // QR code encodes the public ticket URL so Entry Verification can scan it
-  const ticketUrl = `${window.location.origin}/ticket/${confirmationCode}`;
-
+  const [result, setResult] = useState(null);
+  const current = result?.code === confirmationCode && result.slug === slug ? result : null;
+  const ticket = current?.ticket;
+  const loading = !current;
+  const error = current?.error;
+  const ticketUrl = window.location.origin + venuePath(slug, `/ticket/${confirmationCode}`);
   useEffect(() => {
-    ticketsApi.get(confirmationCode)
-      .then((res) => setTicket(res.data))
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
-  }, [confirmationCode]);
+    const controller = new AbortController();
+    ticketsApi.get(confirmationCode, slug, controller.signal)
+      .then(res => { if (!controller.signal.aborted) setResult({code: confirmationCode, slug, ticket: res.data}); })
+      .catch(err => { if (!controller.signal.aborted) setResult({code: confirmationCode, slug, error: err.message}); });
+    return () => controller.abort();
+  }, [confirmationCode, slug]);
 
   if (loading) return (
     <main className="page-main"><div className="container"><LoadingState text="Loading your ticket…" /></div></main>
@@ -33,7 +35,7 @@ export default function TicketView() {
       <div className="container">
         <ErrorState text={error} />
         <div style={{ textAlign: 'center', marginTop: 'var(--space-4)' }}>
-          <Link to="/my-booking" className="btn btn--secondary">Find My Booking</Link>
+          <Link to={venuePath(slug, "/my-booking")} className="btn btn--secondary">Find My Booking</Link>
         </div>
       </div>
     </main>
@@ -50,7 +52,7 @@ export default function TicketView() {
           </h1>
           {!isCancelled && (
             <p style={{ color: 'var(--color-text-muted)', marginTop: 'var(--space-2)' }}>
-              Please show this ticket at the Science Express entry gate.
+              Please show this ticket at the {venueName} entry gate.
             </p>
           )}
         </div>
@@ -74,7 +76,7 @@ export default function TicketView() {
                 {/* Header */}
                 <div className="ticket__header">
                   <p className="ticket__header-label">Science Exhibition</p>
-                  <p className="ticket__exhibition-name">Science Express</p>
+                  <p className="ticket__exhibition-name">{venueName}</p>
                 </div>
 
                 {/* Body */}
@@ -156,10 +158,10 @@ export default function TicketView() {
               <Button variant="primary" onClick={() => window.print()}>
                 Print Ticket
               </Button>
-              <Link to="/my-booking" className="btn btn--secondary">
+              <Link to={venuePath(slug, "/my-booking")} className="btn btn--secondary">
                 Manage Booking
               </Link>
-              <Link to="/" className="btn btn--secondary">
+              <Link to={venuePath(slug)} className="btn btn--secondary">
                 Return Home
               </Link>
             </div>

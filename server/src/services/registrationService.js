@@ -5,8 +5,8 @@ const visitorService = require('./visitorService');
 const schoolGroupService = require('./schoolGroupService');
 const bookingService = require('./bookingService');
 
-// Public controllers never provide a location ID. The service-level argument
-// is reserved for trusted future tenant context, not request payloads.
+// A scoped public controller supplies only a server-resolved venue ID.
+// Legacy controllers omit it. Never take a scope from a request payload.
 async function registerVisitor(profile, bookingDetails, locationId = null) {
   return withOperationalTransaction(locationId, async (client, scope) => {
     const { visitor } = await visitorService.upsertVisitor(profile, scope, client);

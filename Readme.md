@@ -382,3 +382,4 @@ and audit history; no operational activation or real invitations.
 - [Module 7E activation readiness and tenant isolation](docs/MODULE7E_ACTIVATION_READINESS.md)
 
 - [Module 7E.1 tenant-scoped transactions and role readiness](docs/MODULE7E1_TENANT_TRANSACTIONS.md)
+- [Module 7E.2 public venue directory and booking readiness](docs/MODULE7E2_PUBLIC_VENUES.md)

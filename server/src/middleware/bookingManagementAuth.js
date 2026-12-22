@@ -32,9 +32,10 @@ async function requireBookingManagement(req, res, next) {
   }
 
   try {
-    const { rows } = await tenantQuery(null,
+    const scope = req.publicVenue?.locationId ?? null;
+    const { rows } = await tenantQuery(scope,
       `SELECT id, booking_ref, management_version, location_id FROM bookings WHERE booking_ref = $1 AND location_id = ${locationScope(2)}`,
-      [bookingRef, null]
+      [bookingRef, scope]
     );
     const booking = rows[0];
 

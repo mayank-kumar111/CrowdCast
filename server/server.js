@@ -94,6 +94,7 @@ app.use('/api/dashboard', dashboardRouter);
 app.use('/api/analytics', analyticsRouter);
 app.use('/api/notifications', notificationsRouter);
 
+app.use('/api/venues', require('./src/routes/venues'));
 app.use('/api/slots', slotsRouter);
 app.use('/api/visitors', visitorsRouter);
 app.use('/api/school-groups', schoolGroupsRouter);

@@ -3,11 +3,13 @@
 const { withOperationalTransaction, tenantQuery } = require('../db/transaction');
 const { operationalScope: locationScope } = require('../db/locationScope');
 
+const venueName = booking => booking.venue_name || 'Science Express';
+
 const EVENT_CONFIG = {
   booking_confirmed: {
-    subject: (booking) => `Science Express booking confirmed — ${booking.booking_ref}`,
+    subject: (booking) => `${venueName(booking)} booking confirmed — ${booking.booking_ref}`,
     message: (booking) => [
-      'Your Science Express visit has been successfully booked.',
+      `Your ${venueName(booking)} visit has been successfully booked.`,
       `Visit date: ${booking.slot_date}`,
       `Time slot: ${String(booking.slot_start_time).slice(0, 5)} – ${String(booking.slot_end_time).slice(0, 5)}`,
       `Visitors: ${booking.visitor_count}`,
@@ -16,17 +18,17 @@ const EVENT_CONFIG = {
     ].join('\n'),
   },
   booking_cancelled: {
-    subject: (booking) => `Science Express booking cancelled — ${booking.booking_ref}`,
+    subject: (booking) => `${venueName(booking)} booking cancelled — ${booking.booking_ref}`,
     message: (booking) => [
-      'Your Science Express booking has been cancelled.',
+      `Your ${venueName(booking)} booking has been cancelled.`,
       `Booking reference: ${booking.booking_ref}`,
       `Confirmation code: ${booking.confirmation_code}`,
     ].join('\n'),
   },
   booking_rescheduled: {
-    subject: (booking) => `Science Express booking rescheduled — ${booking.booking_ref}`,
+    subject: (booking) => `${venueName(booking)} booking rescheduled — ${booking.booking_ref}`,
     message: (booking) => [
-      'Your Science Express booking has been moved to a new time slot.',
+      `Your ${venueName(booking)} booking has been moved to a new time slot.`,
       `Visit date: ${booking.slot_date}`,
       `Time slot: ${String(booking.slot_start_time).slice(0, 5)} – ${String(booking.slot_end_time).slice(0, 5)}`,
       `Booking reference: ${booking.booking_ref}`,
@@ -34,9 +36,9 @@ const EVENT_CONFIG = {
     ].join('\n'),
   },
   booking_management_link: {
-    subject: (booking) => `Your secure Science Express booking link — ${booking.booking_ref}`,
+    subject: (booking) => `Your secure ${venueName(booking)} booking link — ${booking.booking_ref}`,
     message: (booking) => [
-      'You requested a secure link to view or manage your Science Express booking.',
+      `You requested a secure link to view or manage your ${venueName(booking)} booking.`,
       `Booking reference: ${booking.booking_ref}`,
       'If you did not request this email, ignore it. Do not forward the secure link.',
     ].join('\n'),
@@ -56,8 +58,9 @@ async function queueBookingNotification(client, bookingId, eventType, locationId
   const result = await client.query(
     `SELECT b.id, b.location_id, b.booking_ref, b.visitor_count, b.confirmation_code, b.updated_at,
             s.date AS slot_date, s.start_time AS slot_start_time, s.end_time AS slot_end_time,
-            v.email AS visitor_email, sg.school_email
+            v.email AS visitor_email, sg.school_email, l.name AS venue_name
        FROM bookings b
+       JOIN locations l ON l.id = b.location_id
        JOIN slots s ON s.id = b.slot_id AND s.location_id = b.location_id
        LEFT JOIN visitors v ON v.id = b.visitor_id AND v.location_id = b.location_id
        LEFT JOIN school_groups sg ON sg.id = b.school_group_id AND sg.location_id = b.location_id

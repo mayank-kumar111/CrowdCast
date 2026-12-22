@@ -1,3 +1,4 @@
+import { useVenue, venuePath } from '../utils/venueContext';
 import React, { useState, useEffect } from 'react';
 import { slotsApi } from '../api';
 import SlotCard from '../components/ui/SlotCard';
@@ -6,27 +7,21 @@ import { todayString } from '../utils/formatters';
 import { Link } from 'react-router-dom';
 
 export default function SlotBrowser() {
+  const { slug } = useVenue();
   const [date, setDate] = useState(todayString());
-  const [slots, setSlots] = useState([]);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
-  async function fetchSlots(selectedDate) {
-    setLoading(true);
-    setError(null);
-    try {
-      const res = await slotsApi.list(selectedDate);
-      setSlots(res.data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
-
+  const [result, setResult] = useState(null);
+  const [refresh, setRefresh] = useState(0);
+  const current = result?.date === date && result.slug === slug && result.refresh === refresh ? result : null;
+  const loading = !current;
+  const slots = current?.slots || [];
+  const error = current?.error;
   useEffect(() => {
-    fetchSlots(date);
-  }, [date]);
+    const controller = new AbortController();
+    slotsApi.list(date, slug, controller.signal)
+      .then(res => { if (!controller.signal.aborted) setResult({date, slug, refresh, slots: res.data}); })
+      .catch(err => { if (!controller.signal.aborted) setResult({date, slug, refresh, error: err.message}); });
+    return () => controller.abort();
+  }, [date, slug, refresh]);
 
   return (
     <main className="page-main">
@@ -52,18 +47,18 @@ export default function SlotBrowser() {
               style={{ width: '200px' }}
               value={date}
               min={todayString()}
-              onChange={(e) => setDate(e.target.value)}
+              onChange={(e) => setDate(e.target.value || todayString())}
             />
           </div>
 
-          <Link to="/register" className="btn btn--primary btn--sm" style={{ marginLeft: 'auto' }}>
+          <Link to={venuePath(slug, "/register")} className="btn btn--primary btn--sm" style={{ marginLeft: 'auto' }}>
             Book a visit
           </Link>
         </div>
 
         {/* ── Slot grid ─── */}
         {loading && <LoadingState text="Loading slots…" />}
-        {error && <ErrorState text={error} onRetry={() => fetchSlots(date)} />}
+        {error && <ErrorState text={error} onRetry={() => setRefresh(n => n + 1)} />}
 
         {!loading && !error && slots.length === 0 && (
           <EmptyState

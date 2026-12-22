@@ -4,6 +4,7 @@ import { usePlatformAccess } from '../auth/platformAccessContext';
 
 const NAV_LINKS = [
   { to: '/', label: 'Home', end: true },
+  { to: '/venues', label: 'Explore Venues' },
   { to: '/slots', label: 'View Slots' },
   { to: '/register', label: 'Book a Visit' },
   { to: '/school-register', label: 'School Group' },

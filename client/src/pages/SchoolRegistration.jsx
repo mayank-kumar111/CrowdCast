@@ -1,7 +1,8 @@
+import { useVenue, venuePath } from '../utils/venueContext';
 import React, { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { slotsApi, schoolGroupsApi } from '../api';
-import { FormField, TextInput, SelectInput, Textarea } from '../components/ui/FormField';
+import { FormField, TextInput, Textarea } from '../components/ui/FormField';
 import Button from '../components/ui/Button';
 import Alert from '../components/ui/Alert';
 import SlotCard from '../components/ui/SlotCard';
@@ -17,13 +18,14 @@ const INITIAL = {
 };
 
 export default function SchoolRegistration() {
+  const { slug, name: venueName } = useVenue();
   const navigate = useNavigate();
 
   const [form, setForm] = useState(INITIAL);
   const [errors, setErrors] = useState({});
   const [slots, setSlots] = useState([]);
   const [selectedSlot, setSelectedSlot] = useState(null);
-  const [slotsLoading, setSlotsLoading] = useState(false);
+  const [slotsLoading, setSlotsLoading] = useState(true);
   const [slotsError, setSlotsError] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState(null);
@@ -33,19 +35,19 @@ export default function SchoolRegistration() {
     (parseInt(form.staff_count, 10) || 0);
 
   useEffect(() => {
-    if (!form.visit_date) return;
-    setSlotsLoading(true);
-    setSlotsError(null);
-    setSelectedSlot(null);
-
-    slotsApi.list(form.visit_date)
-      .then((res) => setSlots(res.data))
-      .catch((err) => setSlotsError(err.message))
-      .finally(() => setSlotsLoading(false));
-  }, [form.visit_date]);
+    const controller = new AbortController();
+    if (form.visit_date) {
+      slotsApi.list(form.visit_date, slug, controller.signal)
+        .then(res => { if (!controller.signal.aborted) setSlots(res.data); })
+        .catch(err => { if (!controller.signal.aborted) setSlotsError(err.message); })
+        .finally(() => { if (!controller.signal.aborted) setSlotsLoading(false); });
+    }
+    return () => controller.abort();
+  }, [form.visit_date, slug]);
 
   function handleChange(e) {
     const { name, value } = e.target;
+    if (name === 'visit_date') { setSlots([]); setSelectedSlot(null); setSlotsError(null); setSlotsLoading(Boolean(value)); }
     setForm((prev) => ({ ...prev, [name]: value }));
     if (errors[name]) setErrors((prev) => ({ ...prev, [name]: null }));
   }
@@ -66,6 +68,7 @@ export default function SchoolRegistration() {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (submitting || slotsLoading) return;
     setSubmitError(null);
 
     const errs = validate();
@@ -87,9 +90,9 @@ export default function SchoolRegistration() {
         staff_count: parseInt(form.staff_count, 10),
         notes: form.notes.trim() || undefined,
         slot_id: selectedSlot.id,
-      });
+      }, slug);
 
-      navigate(`/ticket/${res.data.booking.confirmation_code}`);
+      navigate(venuePath(slug, `/ticket/${res.data.booking.confirmation_code}`));
     } catch (err) {
       setSubmitError(err.message);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -106,7 +109,7 @@ export default function SchoolRegistration() {
         <div className="page-header-section">
           <h1 className="page-title">School Group Registration</h1>
           <p style={{ color: 'var(--color-text-muted)', marginTop: 'var(--space-2)' }}>
-            Register your school for a group visit to Science Express.
+            Register your school for a group visit to {venueName}.
             This form is intended for teachers and coordinators organising a group trip.
           </p>
         </div>
@@ -279,10 +282,10 @@ export default function SchoolRegistration() {
 
           {/* ── Actions ─── */}
           <div className="form-actions">
-            <Button type="submit" variant="primary" size="lg" loading={submitting}>
+            <Button type="submit" variant="primary" size="lg" loading={submitting} disabled={slotsLoading}>
               {submitting ? 'Registering…' : 'Register School Group'}
             </Button>
-            <Button type="button" variant="secondary" onClick={() => navigate('/')}>
+            <Button type="button" variant="secondary" onClick={() => navigate(venuePath(slug))}>
               Cancel
             </Button>
           </div>
