@@ -67,7 +67,7 @@ The current model is an operational prototype. Statistical accuracy is not claim
 
 ### Module 6 — Notifications & Visitor Communication
 
-Module 6 is merged to `main`. Current hardening branch: `feature/production-hardening`.
+Module 6 is merged to `main`.
 
 - Booking confirmation, cancellation, and reschedule events
 - PostgreSQL notification outbox
@@ -251,39 +251,15 @@ Important invariants are enforced with PostgreSQL constraints and indexes, inclu
 
 ## Testing baseline
 
-Current verified backend regression before the Render deployment increment:
+Verified Windows local regression on 22 December 2026 after npm dependency remediation (commit `39fd5f8`):
 
-~~~text
-Test Suites: 11 passed, 11 total
-Tests:       65 passed, 65 total
-~~~
+- 37 backend suites / 205 tests, 18 ML tests and 15 script tests: 238 passed.
+- Seven migrations applied; replay reported up to date.
+- Frontend lint: 13 warnings, zero errors; Vite 8.4.5 production build passed.
+- Both production-only npm audits and the full frontend audit reported zero vulnerabilities. Backend full audit reported 18 moderate development dependency findings in the Jest/glob/minimatch tree.
+- Disposable local PostgreSQL databases were removed after the run.
 
-This branch adds regression tests for upstream ML 429 handling, retry timing, and the HTTP `Retry-After` header. Run `cd server && npm test` after pulling the branch and record the actual passing count; a new passing baseline is not claimed until the suite is executed.
-
-Notification delivery unit suite:
-
-~~~text
-Test Suites: 1 passed, 1 total
-Tests:       5 passed, 5 total
-~~~
-
-Notification requeue service and API coverage:
-
-~~~text
-Notification service: 3 requeue tests
-Notifications API: 8 tests
-~~~
-
-Real integration verification has also confirmed the booking → queued notification → worker → Resend → sent flow with a persisted provider message ID.
-
-Frontend production verification has also completed successfully:
-
-~~~text
-✓ 414 modules transformed.
-✓ built successfully with Vite 8.2.2
-~~~
-
-The build reports a non-blocking main-chunk-size warning above 500 kB after minification; code splitting is a later performance optimization.
+See the [local testing guide](./docs/LOCAL_TESTING_GUIDE.md) for reproducible commands and residual security risk. These results do not establish production readiness.
 
 ### Render deployment
 
@@ -319,7 +295,7 @@ For backup/restore, monitoring, production email, controlled UAT, and staging-on
 
 ### Automated CI
 
-GitHub Actions now runs the backend and frontend regression checks automatically for pull requests targeting `main` and pushes to `main`.
+GitHub Actions runs backend, ML, frontend and script regression checks automatically for pull requests targeting `main` and pushes to `main`.
 
 Backend CI provisions PostgreSQL 16, runs the versioned migrations twice to verify idempotency, then executes the full Jest/Supertest suite.
 

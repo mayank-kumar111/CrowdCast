@@ -20,8 +20,9 @@ your collaborator; do not paste credentials or full logs.
 ```bash
 npm --prefix server ci
 npm --prefix client ci
-python -m venv .venv
 ```
+
+Create the root virtual environment with Python 3.13.5 (`py -3.13 -m venv .venv` on Windows or `python3.13 -m venv .venv` on Linux).
 
 Windows PowerShell:
 
@@ -55,9 +56,21 @@ report a loopback TCP address; ordinary Docker port mapping may not qualify.
 Windows PowerShell:
 
 ```powershell
-$env:CROWDCAST_LOCAL_POSTGRES_URL = 'postgresql://test_admin:LOCAL_TEST_PASSWORD@127.0.0.1:5432/postgres'
+$env:CROWDCAST_TEST_PYTHON = (Resolve-Path .\.venv\Scripts\python.exe).Path
+$secure = Read-Host "Enter local PostgreSQL password" -AsSecureString
+$plain = [System.Net.NetworkCredential]::new("", $secure).Password
+$encoded = [uri]::EscapeDataString($plain)
+# Replace postgres with your dedicated local test account if different.
+$env:CROWDCAST_LOCAL_POSTGRES_URL = "postgresql://postgres:${encoded}@127.0.0.1:5432/postgres"
+Remove-Variable secure, plain, encoded
 $env:CROWDCAST_LOCAL_TEST_CLUSTER = '1'
-.\scripts\test-all.ps1
+try {
+    .\scripts\test-all.ps1
+} finally {
+    Remove-Item Env:CROWDCAST_LOCAL_POSTGRES_URL -ErrorAction SilentlyContinue
+    Remove-Item Env:CROWDCAST_LOCAL_TEST_CLUSTER -ErrorAction SilentlyContinue
+    Remove-Item Env:CROWDCAST_TEST_PYTHON -ErrorAction SilentlyContinue
+}
 ```
 
 Linux:
@@ -128,3 +141,24 @@ as new modules are added; the runner does not hardcode the expected counts.
 For token-efficient collaboration, paste only the Markdown report, followed
 by a short, sanitized failure excerpt if any check failed. A passing report
 does not authorize merging, deploying, enabling RLS or activating venues.
+
+## 6. Verified Windows baseline and dependency audits
+
+On 22 December 2026, Windows PowerShell with Node 24.14.1, npm 11.11.0, Python 3.13.5 and dedicated PostgreSQL 16.16 passed the full runner after clean npm installs from the updated lockfiles (commit `39fd5f8`). All 205 backend, 18 ML and 15 script tests passed (238 total); seven migrations and replay passed; frontend lint reported 13 warnings and zero errors; the production build passed. A separate database query confirmed zero remaining runner databases. If psql is not on PATH, use the full path to the local installation's bin/psql executable; restart VS Code after updating PATH.
+
+To verify cleanup on the dedicated local cluster only:
+
+```sql
+SELECT datname FROM pg_database WHERE datname LIKE 'crowdcast_localtest_%';
+```
+
+Review dependency security from the repository root:
+
+```powershell
+npm --prefix server audit
+npm --prefix client audit
+npm --prefix server audit --omit=dev
+npm --prefix client audit --omit=dev
+```
+
+At verification, both production-only audits and the full frontend audit reported zero vulnerabilities. The full backend audit reported 18 moderate findings in the development-only Jest/glob/minimatch dependency tree (GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). These are not 18 independent root flaws. Treat them as residual risk: run tests on trusted source and patterns, review upstream compatible fixes, and rerun audits and regression after updates. Avoid forced upgrades or unverified overrides. Audit results are time-dependent and do not establish application security or production readiness.
