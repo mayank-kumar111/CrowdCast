@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import joblib
 import os
 from datetime import datetime, timezone
 from pathlib import Path
@@ -67,6 +68,20 @@ def train_model_from_database() -> None:
     )
 
 
+def _bootstrap_ready(model_path: Path) -> bool:
+    if not model_path.is_file():
+        return False
+    # Upgrade old legacy artifacts at startup instead of serving an untagged
+    # model or waiting six hours for the refresh loop. Custom test paths retain
+    # the existing file-readiness contract.
+    if model_path != DEFAULT_MODEL:
+        return True
+    try:
+        return bool(getattr(joblib.load(model_path), "crowdcast_metadata_", {}).get("location_id"))
+    except Exception:
+        return False
+
+
 async def ensure_model_available(
     model_path: Path = DEFAULT_MODEL,
     train_fn: Callable[[], object] = train_model_from_database,
@@ -77,7 +92,7 @@ async def ensure_model_available(
     """Retry runtime training until a model artifact exists or task is cancelled."""
     interval = resolve_retry_interval_seconds(retry_interval_seconds)
 
-    while not model_path.is_file():
+    while not _bootstrap_ready(model_path):
         try:
             await run_in_thread(train_fn)
         except asyncio.CancelledError:
@@ -91,7 +106,7 @@ async def ensure_model_available(
                 reason="database_unavailable_or_observed_attendance_insufficient",
             )
 
-        if model_path.is_file():
+        if _bootstrap_ready(model_path):
             _log_event(
                 "info",
                 "ml.model_ready",
@@ -131,7 +146,7 @@ async def refresh_model_periodically(
 
     while True:
         await sleep(interval)
-        if not model_path.is_file():
+        if not _bootstrap_ready(model_path):
             # Initial bootstrap owns retries while there is no model yet.
             continue
 

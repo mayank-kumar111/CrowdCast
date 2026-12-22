@@ -52,6 +52,13 @@ function createPredictionHttpError(response, payload) {
   return error;
 }
 
+function assertResponseLocation(payload, locationId) {
+  if (locationId != null && payload.location_id !== locationId) {
+    throw createRetryableUnavailableError('ML forecast scope could not be verified.');
+  }
+  return payload;
+}
+
 async function requestPrediction(features) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -73,7 +80,7 @@ async function requestPrediction(features) {
       throw createPredictionHttpError(response, payload);
     }
 
-    return payload;
+    return assertResponseLocation(payload, features.location_id);
   } catch (error) {
     if (error.name === 'AbortError') {
       throw createRetryableUnavailableError(
@@ -96,12 +103,13 @@ async function requestPrediction(features) {
   }
 }
 
-async function requestPeakPeriods({ date, limit = 5 } = {}) {
+async function requestPeakPeriods({ date, limit = 5, locationId = null } = {}) {
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   const params = new URLSearchParams();
   if (date) params.set('date', date);
   params.set('limit', String(limit));
+  if (locationId != null) params.set('location_id', locationId);
 
   try {
     const response = await fetch(`${getMlApiUrl()}/peak-periods?${params.toString()}`, {
@@ -127,7 +135,7 @@ async function requestPeakPeriods({ date, limit = 5 } = {}) {
       error.statusCode = response.status >= 500 ? 503 : 502;
       throw error;
     }
-    return payload;
+    return assertResponseLocation(payload, locationId);
   } catch (error) {
     if (error.name === 'AbortError') {
       throw createRetryableUnavailableError(

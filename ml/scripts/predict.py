@@ -3,13 +3,32 @@
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 import joblib
 import pandas as pd
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if __package__ in (None, ""):
+    sys.path.insert(0, str(PROJECT_ROOT))
+from ml.tenant_scope import validate_location_id
+
 DEFAULT_MODEL = PROJECT_ROOT / "ml" / "models" / "visitor_flow_model.joblib"
+
+def location_model_path(location_id: str) -> Path:
+    return DEFAULT_MODEL.parent / "locations" / validate_location_id(location_id) / DEFAULT_MODEL.name
+
+
+def load_location_model(location_id: str, model_path: Path | None = None):
+    """Load an operator-generated artifact and reject untagged or foreign models."""
+    validate_location_id(location_id)
+    model = joblib.load(model_path if model_path is not None else location_model_path(location_id))
+    metadata = getattr(model, "crowdcast_metadata_", {})
+    if metadata.get("location_id") != location_id:
+        raise ValueError("Model location mismatch.")
+    return model
+
 
 FEATURE_COLUMNS = [
     "capacity",
@@ -58,8 +77,9 @@ def predict(
     booked_visitors: int,
     day_of_week: int,
     slot_hour: int,
+    model=None,
 ) -> dict[str, float | int | str]:
-    if not model_path.exists():
+    if model is None and not model_path.exists():
         raise FileNotFoundError(
             f"Model not found: {model_path}. Run train_model.py first."
         )
@@ -83,7 +103,8 @@ def predict(
         columns=FEATURE_COLUMNS,
     )
 
-    model = joblib.load(model_path)
+    if model is None:
+        model = joblib.load(model_path)
     raw_prediction = float(model.predict(features)[0])
 
     # A visitor count cannot be negative or exceed the slot capacity.
@@ -115,7 +136,9 @@ def main() -> None:
     )
     parser.add_argument("--slot-hour", type=int, required=True, help="0-23")
     parser.add_argument("--model", default=str(DEFAULT_MODEL))
+    parser.add_argument("--location-id", help="Use the separate, identity-bound offline model.")
     args = parser.parse_args()
+    model = load_location_model(args.location_id) if args.location_id is not None else None
 
     result = predict(
         model_path=Path(args.model),
@@ -124,6 +147,7 @@ def main() -> None:
         booked_visitors=args.booked_visitors,
         day_of_week=args.day_of_week,
         slot_hour=args.slot_hour,
+        model=model,
     )
 
     print("Visitor Flow Prediction")

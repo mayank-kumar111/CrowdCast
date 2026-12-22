@@ -9,12 +9,15 @@ from datetime import date as Date
 from pathlib import Path
 import secrets
 
+import psycopg2
+from ml.tenant_scope import bind_tenant, validate_location_id
+
 from fastapi import FastAPI, Header, HTTPException, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, StrictStr
 
 from ml.runtime_model import ensure_model_available, refresh_model_periodically
 from ml.peak_periods import get_peak_period_predictions
-from ml.scripts.predict import DEFAULT_MODEL, predict
+from ml.scripts.predict import DEFAULT_MODEL, load_location_model, predict
 
 @asynccontextmanager
 async def lifespan(application: FastAPI):
@@ -43,6 +46,7 @@ app = FastAPI(
 
 
 class PredictionRequest(BaseModel):
+    location_id: StrictStr | None = None
     capacity: int = Field(gt=0)
     booking_count: int = Field(ge=0)
     booked_visitors: int = Field(ge=0)
@@ -52,8 +56,30 @@ class PredictionRequest(BaseModel):
 
 def _require_ml_api_key(candidate: str | None) -> None:
     expected_api_key = os.getenv("ML_API_KEY")
-    if expected_api_key and not secrets.compare_digest(candidate or "", expected_api_key):
+    if not expected_api_key:
+        raise HTTPException(status_code=503, detail="ML authentication is unavailable.")
+    if not secrets.compare_digest(candidate or "", expected_api_key):
         raise HTTPException(status_code=401, detail="Invalid ML API key.")
+
+
+def _scoped_model(location_id: str | None):
+    """Resolve the operational registry before loading an identity-bound artifact."""
+    if location_id is not None:
+        try:
+            validate_location_id(location_id)
+        except ValueError as error:
+            raise HTTPException(status_code=422, detail="Invalid location identity.") from error
+    try:
+        connection = psycopg2.connect(os.environ["DATABASE_URL"])
+        try:
+            with connection:
+                resolved = bind_tenant(connection, location_id)
+        finally:
+            connection.close()
+        model = load_location_model(resolved, DEFAULT_MODEL)
+        return resolved, model
+    except Exception as error:
+        raise HTTPException(status_code=503, detail="Location model is unavailable.") from error
 
 
 @app.get("/health")
@@ -71,21 +97,27 @@ def health() -> dict[str, str | bool]:
 def predict_visitors(
     request: PredictionRequest,
     x_ml_api_key: str | None = Header(default=None),
-) -> dict[str, float | int | str]:
+) -> dict:
     """Predict expected visitors for a future slot."""
     _require_ml_api_key(x_ml_api_key)
+    resolved, model = _scoped_model(request.location_id)
 
     try:
-        return predict(
+        result = predict(
             model_path=DEFAULT_MODEL,
             capacity=request.capacity,
             booking_count=request.booking_count,
             booked_visitors=request.booked_visitors,
             day_of_week=request.day_of_week,
             slot_hour=request.slot_hour,
+            model=model,
         )
+        metadata = model.crowdcast_metadata_
+        return {**result, "location_id": resolved, "forecast_source": "random_forest",
+                "training_rows": metadata["training_rows"],
+                "evaluation_status": metadata["evaluation_reason"]}
     except FileNotFoundError as error:
-        raise HTTPException(status_code=503, detail=str(error)) from error
+        raise HTTPException(status_code=503, detail="Location model is unavailable.") from error
     except ValueError as error:
         raise HTTPException(status_code=400, detail=str(error)) from error
 
@@ -95,11 +127,15 @@ def peak_periods(
     target_date: Date | None = Query(default=None, alias="date"),
     limit: int = Query(default=5, ge=1, le=20),
     x_ml_api_key: str | None = Header(default=None),
+    location_id: str | None = None,
 ) -> dict:
     """Rank upcoming slots by expected visitors only when evaluation supports it."""
     _require_ml_api_key(x_ml_api_key)
+    resolved, model = _scoped_model(location_id)
     try:
-        return get_peak_period_predictions(target_date=target_date, limit=limit)
+        result = get_peak_period_predictions(target_date=target_date, limit=limit,
+                                             location_id=resolved, scoped_model=model)
+        return {**result, "location_id": resolved}
     except Exception as error:
         # Raw database exceptions may include connection strings; keep responses safe.
         raise HTTPException(

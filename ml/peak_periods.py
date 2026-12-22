@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import math
 import os
 from datetime import date
 from pathlib import Path
@@ -11,7 +12,7 @@ import joblib
 import pandas as pd
 import psycopg2
 
-from ml.tenant_scope import bind_legacy_tenant
+from ml.tenant_scope import bind_legacy_tenant, bind_tenant
 from ml.scripts.predict import DEFAULT_MODEL, FEATURE_COLUMNS, crowd_level
 from ml.scripts.train_model import DEFAULT_METADATA, MIN_PEAK_PREDICTION_ROWS
 
@@ -47,6 +48,8 @@ def _peak_readiness(metadata: dict) -> tuple[bool, str, int]:
     forest_mae = forest.get("mae")
     if not isinstance(baseline_mae, (int, float)) or not isinstance(forest_mae, (int, float)):
         return False, "evaluation_unavailable", training_rows
+    if not all(math.isfinite(value) and value >= 0 for value in (baseline_mae, forest_mae)):
+        return False, "evaluation_unavailable", training_rows
     if forest_mae >= baseline_mae:
         return False, "random_forest_did_not_beat_baseline", training_rows
     return True, "ready", training_rows
@@ -57,6 +60,8 @@ def get_peak_period_predictions(
     limit: int = 5,
     model_path: Path = DEFAULT_MODEL,
     metadata_path: Path = DEFAULT_METADATA,
+    location_id: str | None = None,
+    scoped_model=None,
 ) -> dict:
     """Return top upcoming slots only when observed history and holdout results justify it.
 
@@ -64,12 +69,17 @@ def get_peak_period_predictions(
     already-started slots for today. No prediction is returned for an unevaluated or
     baseline-worse model; clients receive an explicit unavailable status instead.
     """
-    if not metadata_path.is_file():
-        return _unavailable("model_metadata_unavailable")
-    try:
-        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        return _unavailable("model_metadata_unavailable")
+    if location_id is not None:
+        metadata = getattr(scoped_model, "crowdcast_metadata_", {})
+        if metadata.get("location_id") != location_id:
+            return _unavailable("model_location_mismatch")
+    else:
+        if not metadata_path.is_file():
+            return _unavailable("model_metadata_unavailable")
+        try:
+            metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            return _unavailable("model_metadata_unavailable")
 
     ready, reason, training_rows = _peak_readiness(metadata)
     if not ready:
@@ -77,7 +87,7 @@ def get_peak_period_predictions(
         result["evaluation"] = metadata.get("evaluation")
         return result
 
-    if not model_path.is_file():
+    if scoped_model is None and not model_path.is_file():
         result = _unavailable("model_artifact_unavailable", training_rows)
         result["status"] = "unavailable"
         return result
@@ -89,7 +99,10 @@ def get_peak_period_predictions(
     connection = psycopg2.connect(database_url)
     try:
         with connection:
-            bind_legacy_tenant(connection)
+            if location_id is None:
+                bind_legacy_tenant(connection)
+            else:
+                bind_tenant(connection, location_id)
             slots = pd.read_sql_query(
                 """
                 SELECT
@@ -105,8 +118,8 @@ def get_peak_period_predictions(
                     ), 0)::INTEGER AS booked_visitors
                 FROM slots s
                 LEFT JOIN bookings b ON b.slot_id = s.id AND b.location_id = s.location_id
-                JOIN locations l ON l.id = s.location_id AND l.slug = 'science-express' AND l.status = 'legacy'
-                WHERE s.date >= CURRENT_DATE
+                WHERE s.location_id = NULLIF(current_setting('crowdcast.location_id', true), '')::bigint
+                  AND s.date >= CURRENT_DATE
                   AND s.date < CURRENT_DATE + %s
                   AND s.status <> 'closed'
                   AND (s.date > CURRENT_DATE OR s.start_time >= LOCALTIME)
@@ -139,7 +152,7 @@ def get_peak_period_predictions(
         slots["booked_visitors"] / slots["capacity"] * 100
     ).round(2)
 
-    model = joblib.load(model_path)
+    model = scoped_model if scoped_model is not None else joblib.load(model_path)
     features = slots[FEATURE_COLUMNS]
     raw_predictions = model.predict(features)
 

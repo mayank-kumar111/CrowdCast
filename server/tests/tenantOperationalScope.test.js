@@ -123,11 +123,11 @@ test('ML feature aggregation stays local and foreign venue never calls the model
   expect(ml.requestPrediction).not.toHaveBeenCalled();
   const own=await request(app).get('/api/predictions/slots/101');
   expect(own.status).toBe(200);
-  expect(ml.requestPrediction).toHaveBeenCalledWith({capacity:20,booking_count:1,booked_visitors:2,day_of_week:3,slot_hour:10});
+  expect(ml.requestPrediction).toHaveBeenCalledWith({capacity:20,booking_count:1,booked_visitors:2,day_of_week:3,slot_hour:10,location_id:A});
   await expect(predictions.getPeakPeriods({date:DATE,locationId:B})).rejects.toMatchObject({statusCode:503});
   expect(ml.requestPeakPeriods).not.toHaveBeenCalled();
   expect((await request(app).get('/api/predictions/peak-periods?date='+DATE)).status).toBe(200);
-  expect(ml.requestPeakPeriods).toHaveBeenCalledWith({date:DATE,limit:5});
+  expect(ml.requestPeakPeriods).toHaveBeenCalledWith({date:DATE,limit:5,locationId:A});
 });
 
 test('local scanner entry and exit persist trusted bigint scope and invalidate management version', async () => {

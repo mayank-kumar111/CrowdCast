@@ -234,6 +234,14 @@ export default function PredictionDashboard() {
                           <div className="muted" style={{ marginTop: 'var(--space-1)' }}>
                             {percent(prediction.data.predicted_occupancy_percent)} predicted occupancy
                           </div>
+                          {prediction.data.evaluation_status && (
+                            <p className="muted">
+                              {prediction.data.evaluation_status === 'random_forest_beats_baseline'
+                                ? 'Venue model evaluated against booking baseline'
+                                : 'Unvalidated estimate — do not rely on it for operational decisions'}
+                              {Number.isInteger(prediction.data.training_rows) && ` · ${prediction.data.training_rows} observed slots`}
+                            </p>
+                          )}
                         </div>
 
                         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 'var(--space-3)' }}>
