@@ -5,12 +5,17 @@ const {
   processQueuedNotifications,
 } = require('../src/services/notificationDeliveryService');
 
-function createFakeDb(notification) {
-  const state = { ...notification };
+function createFakeDb(notification, { unlockFails = false } = {}) {
+  const state = { location_id: '9007199254740993', ...notification };
 
   const client = {
     async query(sql, params = []) {
       const normalized = sql.replace(/\s+/g, ' ').trim().toUpperCase();
+
+      if (normalized.startsWith('SELECT PG_ADVISORY_UNLOCK')) {
+        if (unlockFails) throw new Error('Unlock failed');
+        return { rows: [{ unlocked: true }] };
+      }
 
       if (normalized === 'BEGIN' || normalized === 'COMMIT' || normalized === 'ROLLBACK' || normalized.startsWith('SELECT PG_ADVISORY_')) {
         return { rows: [] };
@@ -47,6 +52,7 @@ function createFakeDb(notification) {
 
   return {
     state,
+    client,
     connect: jest.fn(async () => client),
     query: jest.fn(async () => ({ rows: [{ id: state.id }] })),
   };
@@ -156,4 +162,10 @@ describe('Notification delivery service', () => {
     expect(result.every((item) => item.status === 'sent')).toBe(true);
     expect(sendFn).toHaveBeenCalledTimes(2);
   });
+});
+test('discards pooled connection if the advisory lock cannot be released', async () => {
+  const db = createFakeDb({ id: 45, status: 'queued', attempts: 0 }, { unlockFails: true });
+  const result = await processNotification(45, { db, sendFn: async () => ({ providerMessageId: 'fake-id' }) });
+  expect(result.status).toBe('sent');
+  expect(db.client.release).toHaveBeenCalledWith(true);
 });

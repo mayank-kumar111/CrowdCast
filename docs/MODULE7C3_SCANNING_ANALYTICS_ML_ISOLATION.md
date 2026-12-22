@@ -78,10 +78,7 @@ service or send email.
 
 ## Remaining release gates
 
-- Isolate notification delivery worker and operational health, including
-  booking-management-link queries.
-- Add composite location foreign keys, tenant-scoped slot uniqueness, and
-  evaluate non-bypass database roles/RLS with connection-pool isolation.
+- [7C.4](./MODULE7C4_TENANT_DATABASE_SECURITY.md) scopes the legacy delivery worker and health, adds composite FKs and slot uniqueness, and prepares RLS policies. Production role/context wiring and worker connection-affinity/lease verification remain separate release gates.
 - Add per-venue model artifacts and verified training/evaluation isolation.
 - Complete two-location end-to-end checks with verified organizations before
   provisioning/activation. Continue to reject draft operations in production.

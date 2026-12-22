@@ -24,6 +24,7 @@ const EVENT_SELECT = `
 
 async function recordEvent({ booking_ref, event_type, source = 'staff' }, locationId = null) {
   const client = await db.getClient();
+  let discard = false;
   try {
     await client.query('BEGIN');
 
@@ -88,10 +89,10 @@ async function recordEvent({ booking_ref, event_type, source = 'staff' }, locati
     await client.query('COMMIT');
     return { ...result.rows[0], booking_ref: booking.booking_ref };
   } catch (err) {
-    await client.query('ROLLBACK');
+    try { await client.query('ROLLBACK'); } catch { discard = true; }
     throw err;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }
 

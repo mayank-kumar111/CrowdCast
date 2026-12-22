@@ -5,7 +5,7 @@ CrowdCast is a full-stack visitor management and crowd-intelligence platform for
 It manages the visitor lifecycle from **slot booking and capacity control** through **QR ticketing, staff entry/exit tracking, live crowd monitoring, visitor-flow prediction, analytics, and asynchronous email notifications**.
 
 > **Detailed engineering reference:** [CROWDCAST_ENGINEERING_DOCUMENTATION.md](./CROWDCAST_ENGINEERING_DOCUMENTATION.md)
-> **Module 7 development:** [Multi-location architecture, API and migration plan](./docs/MODULE7_MULTI_TENANT_ARCHITECTURE.md). Platform foundation and legacy database scoping; multi-location operations remain disabled. [7B: database cutover and tenant context](./docs/MODULE7B_TENANT_DATABASE_ARCHITECTURE.md). [7C.1: slot and notification scope](./docs/MODULE7C_TENANT_API_SECURITY.md). [7C.2: booking and visitor isolation](./docs/MODULE7C2_BOOKING_VISITOR_ISOLATION.md). [7C.3: scanning, analytics and ML isolation](./docs/MODULE7C3_SCANNING_ANALYTICS_ML_ISOLATION.md).
+> **Module 7 development:** [Multi-location architecture, API and migration plan](./docs/MODULE7_MULTI_TENANT_ARCHITECTURE.md). Platform foundation and legacy database scoping; multi-location operations remain disabled. [7B: database cutover and tenant context](./docs/MODULE7B_TENANT_DATABASE_ARCHITECTURE.md). [7C.1: slot and notification scope](./docs/MODULE7C_TENANT_API_SECURITY.md). [7C.2: booking and visitor isolation](./docs/MODULE7C2_BOOKING_VISITOR_ISOLATION.md). [7C.3: scanning, analytics and ML isolation](./docs/MODULE7C3_SCANNING_ANALYTICS_ML_ISOLATION.md). [7C.4: database integrity, worker and RLS readiness](./docs/MODULE7C4_TENANT_DATABASE_SECURITY.md).
 
 ## Product scope
 

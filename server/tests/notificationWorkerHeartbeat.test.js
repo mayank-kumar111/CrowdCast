@@ -116,7 +116,7 @@ describe('notification worker heartbeat persistence', () => {
     });
     expect(db.query).toHaveBeenCalledWith(
       expect.stringContaining('FROM notification_worker_heartbeat'),
-      ['notification']
+      ['notification', null]
     );
   });
 
