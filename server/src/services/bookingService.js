@@ -160,6 +160,7 @@ async function getBookingByConfirmationCode(code, locationId = null) {
  */
 async function cancelBooking(booking_ref, expectedManagementVersion, locationId = null) {
   const client = await db.getClient();
+  let discard = false;
   try {
     await client.query('BEGIN');
 
@@ -221,10 +222,10 @@ async function cancelBooking(booking_ref, expectedManagementVersion, locationId 
     await client.query('COMMIT');
     return updated.rows[0];
   } catch (err) {
-    await client.query('ROLLBACK');
+    try { await client.query('ROLLBACK'); } catch { discard = true; }
     throw err;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }
 
@@ -234,6 +235,7 @@ async function cancelBooking(booking_ref, expectedManagementVersion, locationId 
  */
 async function rescheduleBooking(booking_ref, new_slot_id, expectedManagementVersion, locationId = null) {
   const client = await db.getClient();
+  let discard = false;
   try {
     await client.query('BEGIN');
 
@@ -331,10 +333,10 @@ async function rescheduleBooking(booking_ref, new_slot_id, expectedManagementVer
     await client.query('COMMIT');
     return updated.rows[0];
   } catch (err) {
-    await client.query('ROLLBACK');
+    try { await client.query('ROLLBACK'); } catch { discard = true; }
     throw err;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }
 
@@ -344,6 +346,7 @@ async function rescheduleBooking(booking_ref, new_slot_id, expectedManagementVer
  */
 async function requestManagementLink(booking_ref, locationId = null) {
   const client = await db.getClient();
+  let discard = false;
 
   try {
     await client.query('BEGIN');
@@ -374,10 +377,10 @@ async function requestManagementLink(booking_ref, locationId = null) {
     await client.query('COMMIT');
     return { queued: Boolean(queued.queued), duplicate: Boolean(queued.duplicate) };
   } catch (err) {
-    await client.query('ROLLBACK');
+    try { await client.query('ROLLBACK'); } catch { discard = true; }
     throw err;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }
 

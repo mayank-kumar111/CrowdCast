@@ -1,6 +1,7 @@
 'use strict';
 
 const { pool } = require('../db/pool');
+const { locationScope } = require('../db/locationScope');
 
 const WORKER_NAME = 'notification';
 const DEFAULT_STALE_AFTER_MS = 120000;
@@ -81,8 +82,11 @@ async function getNotificationWorkerHealth(db = pool, options = {}) {
             last_run_summary, consecutive_failures, total_runs, total_processed,
             total_sent, total_queued, total_failed, total_skipped, interval_ms
        FROM notification_worker_heartbeat
-      WHERE worker_name = $1`,
-    [WORKER_NAME]
+      WHERE worker_name = $1 AND EXISTS (
+        SELECT 1 FROM locations WHERE id = ${locationScope(2)}
+          AND slug = 'science-express' AND status = 'legacy'
+      )`,
+    [WORKER_NAME, options.locationId ?? null]
   );
 
   if (!rows.length) {

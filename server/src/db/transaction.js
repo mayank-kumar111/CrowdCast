@@ -23,4 +23,18 @@ async function withTransaction(work) {
   }
 }
 
-module.exports = { withTransaction };
+// RLS cutover primitive; NOT a substitute for the database role/policy gate.
+// Uses a transaction-local setting, never a session-wide SET, so a pooled
+// connection cannot carry this location into a subsequent transaction.
+async function withTenantTransaction(locationId, work) {
+  if (typeof locationId !== 'string' || !/^[1-9][0-9]{0,18}$/.test(locationId) ||
+      BigInt(locationId) > 9223372036854775807n) {
+    throw new TypeError('Trusted location ID must be a positive PostgreSQL bigint string.');
+  }
+  return withTransaction(async client => {
+    await client.query("SELECT set_config('crowdcast.location_id', $1, true)", [locationId]);
+    return work(client);
+  });
+}
+
+module.exports = { withTransaction, withTenantTransaction };

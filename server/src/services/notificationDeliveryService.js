@@ -1,6 +1,7 @@
 'use strict';
 
 const { pool } = require('../db/pool');
+const { locationScope } = require('../db/locationScope');
 const {
   createBookingManagementToken,
   getManagementTokenExpiry,
@@ -51,6 +52,10 @@ async function appendBookingManagementLink(notification) {
     return notification.body_text;
   }
 
+  // An orphan or missing scope must never receive a token. The worker is
+  // explicitly legacy-only until public management links support other venues.
+  if (notification.booking_id == null || notification.location_id == null) return notification.body_text;
+
   let appUrl;
   try {
     appUrl = new URL(process.env.CLIENT_URL);
@@ -66,9 +71,10 @@ async function appendBookingManagementLink(notification) {
     `SELECT b.id, b.booking_ref, b.management_version, b.status,
             s.date AS slot_date, s.end_time AS slot_end_time
        FROM bookings b
-       JOIN slots s ON s.id = b.slot_id
-      WHERE b.id = $1`,
-    [notification.booking_id]
+       JOIN slots s ON s.id = b.slot_id AND s.location_id = b.location_id
+       JOIN locations l ON l.id = b.location_id AND l.slug = 'science-express' AND l.status = 'legacy'
+      WHERE b.id = $1 AND b.location_id = $2`,
+    [notification.booking_id, notification.location_id]
   );
   if (!rows.length) return notification.body_text;
 
@@ -139,20 +145,23 @@ async function processNotification(notificationId, {
   maxAttempts = getNotificationRuntimeConfig().maxAttempts,
 } = {}) {
   const client = await db.connect();
+  let discard = false;
+  let locked = false;
 
   try {
     // Connection-level advisory lock prevents two worker runs from sending the
     // same notification concurrently without holding a PostgreSQL transaction
     // open while waiting on the external email provider.
     await client.query('SELECT pg_advisory_lock($1)', [notificationId]);
+    locked = true;
 
     await client.query('BEGIN');
 
     const { rows } = await client.query(
       'SELECT id, booking_id, event_type, recipient_email, subject, body_text, ' +
-      'status, attempts, notification_key ' +
-      'FROM notifications WHERE id = $1 AND status = \'queued\' FOR UPDATE',
-      [notificationId]
+      'status, attempts, notification_key, location_id ' +
+      `FROM notifications WHERE id = $1 AND status = 'queued' AND location_id = ${locationScope(2)} FOR UPDATE`,
+      [notificationId, null]
     );
 
     if (!rows.length) {
@@ -164,8 +173,8 @@ async function processNotification(notificationId, {
     const attemptNumber = notification.attempts + 1;
 
     await client.query(
-      'UPDATE notifications SET attempts = $2, last_error = NULL WHERE id = $1',
-      [notificationId, attemptNumber]
+      'UPDATE notifications SET attempts = $2, last_error = NULL WHERE id = $1 AND location_id = $3',
+      [notificationId, attemptNumber, notification.location_id]
     );
 
     await client.query('COMMIT');
@@ -175,8 +184,8 @@ async function processNotification(notificationId, {
 
       await client.query(
         'UPDATE notifications SET status = \'sent\', provider_message_id = $2, ' +
-        'sent_at = NOW(), last_error = NULL WHERE id = $1',
-        [notificationId, result.providerMessageId]
+        'sent_at = NOW(), last_error = NULL WHERE id = $1 AND location_id = $3',
+        [notificationId, result.providerMessageId, notification.location_id]
       );
 
       return {
@@ -190,8 +199,8 @@ async function processNotification(notificationId, {
       const nextStatus = attemptNumber >= maxAttempts ? 'failed' : 'queued';
 
       await client.query(
-        'UPDATE notifications SET status = $2, last_error = $3 WHERE id = $1',
-        [notificationId, nextStatus, errorMessage]
+        'UPDATE notifications SET status = $2, last_error = $3 WHERE id = $1 AND location_id = $4',
+        [notificationId, nextStatus, errorMessage, notification.location_id]
       );
 
       return {
@@ -205,16 +214,25 @@ async function processNotification(notificationId, {
     try {
       await client.query('ROLLBACK');
     } catch {
-      // Preserve the original error.
+      // Preserve the original error and discard a connection with unknown state.
+      discard = true;
     }
     throw error;
   } finally {
-    try {
-      await client.query('SELECT pg_advisory_unlock($1)', [notificationId]);
-    } catch {
-      // Connection release will also release any advisory lock.
+    if (locked) {
+      try {
+        const { rows } = await client.query('SELECT pg_advisory_unlock($1) AS unlocked', [notificationId]);
+        // Releasing to a pool is not equivalent to ending the PG session.
+        // If unlocking is uncertain, destroy rather than reuse the connection.
+        if (rows[0]?.unlocked !== true) discard = true;
+      } catch {
+        discard = true;
+      }
+    } else {
+      // A failed lock query may have been interrupted after obtaining the lock.
+      discard = true;
     }
-    client.release();
+    client.release(discard);
   }
 }
 
@@ -228,9 +246,9 @@ async function processQueuedNotifications({
 
   const { rows } = await db.query(
     'SELECT id FROM notifications ' +
-    'WHERE status = \'queued\' ' +
+    `WHERE status = 'queued' AND location_id = ${locationScope(2)} ` +
     'ORDER BY created_at ASC, id ASC LIMIT $1',
-    [limit]
+    [limit, null]
   );
 
   const results = [];

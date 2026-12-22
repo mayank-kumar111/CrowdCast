@@ -32,6 +32,10 @@ The current baseline is:
 
 It contains the current CrowdCast schema so an existing database can be bootstrapped into the versioned migration system without destructive changes.
 
+## Runtime requirement
+
+Migration 007 and the current schema require PostgreSQL 15+ (CI uses 16). Verify the target version and rehearse migration before approval. RLS policies are installed but not enabled.
+
 ## Run
 
 From the server directory:

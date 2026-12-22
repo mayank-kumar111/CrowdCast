@@ -43,13 +43,14 @@ describe('notification management links', () => {
     pool.query.mockResolvedValue({ rows: [booking] });
     const notification = {
       id: '481',
-      booking_id: 99,
+      booking_id: 99, location_id: '9007199254740993',
       event_type: 'booking_confirmed',
       body_text: 'Your booking is confirmed.',
     };
 
     const body = await appendBookingManagementLink(notification);
 
+    expect(pool.query).toHaveBeenCalledWith(expect.stringContaining("b.location_id = $2"), [99, notification.location_id]);
     expect(body).toContain(notification.body_text);
     expect(body).toContain('Secure booking management link');
     expect(notification.body_text).not.toContain('managementToken');
@@ -74,11 +75,19 @@ describe('notification management links', () => {
     expect(expiresAt).toBeGreaterThan(Math.floor(Date.now() / 1000));
   });
 
+  test('does not mint a token for an absent or out-of-scope booking', async () => {
+    const notification = { id: '484', booking_id: 99, event_type: 'booking_confirmed', body_text: 'Fixture' };
+    await expect(appendBookingManagementLink(notification)).resolves.toBe('Fixture');
+    expect(pool.query).not.toHaveBeenCalled();
+    pool.query.mockResolvedValue({ rows: [] });
+    await expect(appendBookingManagementLink({ ...notification, location_id: '9007199254740993' })).resolves.toBe('Fixture');
+  });
+
   test('does not add a management link for a cancelled or completed booking', async () => {
     pool.query.mockResolvedValue({ rows: [{ ...booking, status: 'cancelled' }] });
     const notification = {
       id: '482',
-      booking_id: 99,
+      booking_id: 99, location_id: '9007199254740993',
       event_type: 'booking_confirmed',
       body_text: 'Your booking was cancelled.',
     };
@@ -92,7 +101,7 @@ describe('notification management links', () => {
     });
     const notification = {
       id: '483',
-      booking_id: 99,
+      booking_id: 99, location_id: '9007199254740993',
       event_type: 'booking_management_link',
       body_text: 'You requested a link.',
     };

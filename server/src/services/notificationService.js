@@ -180,6 +180,7 @@ async function requeueFailedNotification(db, notificationId, locationId = null) 
     throw new TypeError('Database adapter must expose getClient() or connect().');
   }
   const client = await getClient();
+  let discard = false;
 
   try {
     await client.query('BEGIN');
@@ -217,11 +218,12 @@ async function requeueFailedNotification(db, notificationId, locationId = null) 
     try {
       await client.query('ROLLBACK');
     } catch {
-      // Preserve the original error.
+      // Preserve the original error; do not reuse an uncertain connection.
+      discard = true;
     }
     throw error;
   } finally {
-    client.release();
+    client.release(discard);
   }
 }
 

@@ -30,7 +30,7 @@ const getNotificationStats = asyncHandler(async (req, res) => {
 const getNotificationHealth = asyncHandler(async (req, res) => {
   const queue = await notificationService.getNotificationOperationalHealth(db, req.tenant?.locationId);
   // Read persisted metrics from the dedicated worker process, not this API process.
-  const worker = await getNotificationWorkerHealth(db);
+  const worker = await getNotificationWorkerHealth(db, { locationId: req.tenant?.locationId });
   const alerts = buildNotificationAlerts(queue, worker);
 
   res.json({
