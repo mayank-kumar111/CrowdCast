@@ -11,6 +11,7 @@ import joblib
 import pandas as pd
 import psycopg2
 
+from ml.tenant_scope import bind_legacy_tenant
 from ml.scripts.predict import DEFAULT_MODEL, FEATURE_COLUMNS, crowd_level
 from ml.scripts.train_model import DEFAULT_METADATA, MIN_PEAK_PREDICTION_ROWS
 
@@ -87,33 +88,35 @@ def get_peak_period_predictions(
 
     connection = psycopg2.connect(database_url)
     try:
-        slots = pd.read_sql_query(
-            """
-            SELECT
-                s.id AS slot_id,
-                s.date AS slot_date,
-                s.start_time,
-                s.capacity,
-                COUNT(b.id) FILTER (
-                    WHERE b.status NOT IN ('cancelled', 'completed')
-                )::INTEGER AS booking_count,
-                COALESCE(SUM(b.visitor_count) FILTER (
-                    WHERE b.status NOT IN ('cancelled', 'completed')
-                ), 0)::INTEGER AS booked_visitors
-            FROM slots s
-            LEFT JOIN bookings b ON b.slot_id = s.id AND b.location_id = s.location_id
-            JOIN locations l ON l.id = s.location_id AND l.slug = 'science-express' AND l.status = 'legacy'
-            WHERE s.date >= CURRENT_DATE
-              AND s.date < CURRENT_DATE + %s
-              AND s.status <> 'closed'
-              AND (s.date > CURRENT_DATE OR s.start_time >= LOCALTIME)
-              AND (%s::date IS NULL OR s.date = %s::date)
-            GROUP BY s.id
-            ORDER BY s.date, s.start_time, s.id
-            """,
-            connection,
-            params=(PEAK_HORIZON_DAYS, target_date, target_date),
-        )
+        with connection:
+            bind_legacy_tenant(connection)
+            slots = pd.read_sql_query(
+                """
+                SELECT
+                    s.id AS slot_id,
+                    s.date AS slot_date,
+                    s.start_time,
+                    s.capacity,
+                    COUNT(b.id) FILTER (
+                        WHERE b.status NOT IN ('cancelled', 'completed')
+                    )::INTEGER AS booking_count,
+                    COALESCE(SUM(b.visitor_count) FILTER (
+                        WHERE b.status NOT IN ('cancelled', 'completed')
+                    ), 0)::INTEGER AS booked_visitors
+                FROM slots s
+                LEFT JOIN bookings b ON b.slot_id = s.id AND b.location_id = s.location_id
+                JOIN locations l ON l.id = s.location_id AND l.slug = 'science-express' AND l.status = 'legacy'
+                WHERE s.date >= CURRENT_DATE
+                  AND s.date < CURRENT_DATE + %s
+                  AND s.status <> 'closed'
+                  AND (s.date > CURRENT_DATE OR s.start_time >= LOCALTIME)
+                  AND (%s::date IS NULL OR s.date = %s::date)
+                GROUP BY s.id
+                ORDER BY s.date, s.start_time, s.id
+                """,
+                connection,
+                params=(PEAK_HORIZON_DAYS, target_date, target_date),
+            )
     finally:
         connection.close()
 

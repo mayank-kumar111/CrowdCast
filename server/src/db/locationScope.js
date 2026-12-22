@@ -12,4 +12,14 @@ function locationScope(parameterIndex) {
   ))`;
 }
 
-module.exports = { locationScope };
+// Operational queries use the transaction-local scope for public fallback.
+// A missed scope cannot silently select legacy data.
+function operationalScope(parameterIndex) {
+  if (!Number.isSafeInteger(parameterIndex) || parameterIndex < 1) {
+    throw new TypeError('Invalid location parameter index.');
+  }
+  const context = "NULLIF(current_setting('crowdcast.location_id', true), '')::bigint";
+  return `CASE WHEN COALESCE($${parameterIndex}::bigint, ${context}) = ${context} THEN ${context} END`;
+}
+
+module.exports = { locationScope, operationalScope };

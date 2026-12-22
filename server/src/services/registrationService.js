@@ -1,6 +1,6 @@
 'use strict';
 
-const { withTransaction } = require('../db/transaction');
+const { withOperationalTransaction } = require('../db/transaction');
 const visitorService = require('./visitorService');
 const schoolGroupService = require('./schoolGroupService');
 const bookingService = require('./bookingService');
@@ -8,8 +8,8 @@ const bookingService = require('./bookingService');
 // Public controllers never provide a location ID. The service-level argument
 // is reserved for trusted future tenant context, not request payloads.
 async function registerVisitor(profile, bookingDetails, locationId = null) {
-  return withTransaction(async client => {
-    const { visitor } = await visitorService.upsertVisitor(profile, locationId, client);
+  return withOperationalTransaction(locationId, async (client, scope) => {
+    const { visitor } = await visitorService.upsertVisitor(profile, scope, client);
     return bookingService.createBooking({
       slot_id: bookingDetails.slot_id,
       visitor_count: bookingDetails.visitor_count,
@@ -21,8 +21,8 @@ async function registerVisitor(profile, bookingDetails, locationId = null) {
 }
 
 async function registerSchoolGroup(profile, bookingDetails, locationId = null) {
-  return withTransaction(async client => {
-    const schoolGroup = await schoolGroupService.createSchoolGroup(profile, locationId, client);
+  return withOperationalTransaction(locationId, async (client, scope) => {
+    const schoolGroup = await schoolGroupService.createSchoolGroup(profile, scope, client);
     const booking = await bookingService.createBooking({
       slot_id: bookingDetails.slot_id,
       visitor_count: bookingDetails.visitor_count,

@@ -25,6 +25,7 @@ const { getAuth } = require('@clerk/express');
 const app = require('../server');
 const slots = require('../src/services/slotService');
 const notifications = require('../src/services/notificationService');
+const { withTenantTransaction } = require('../src/db/transaction');
 
 const A = '9007199254740993';
 const B = '9007199254740995';
@@ -146,18 +147,19 @@ test('enqueue derives location from booking and never joins a foreign recipient'
   // Bypass the test-only enqueue skip; this invokes SQL only, not the worker
   // or provider. Recipients are reserved .invalid addresses.
   process.env.NODE_ENV = 'development';
+  const enqueue = (id,event,scope) => withTenantTransaction(scope, tx => notifications.queueBookingNotification(tx,id,event,scope));
   try {
-    await expect(notifications.queueBookingNotification(client, 202, 'booking_confirmed', A))
+    await expect(enqueue(202, 'booking_confirmed', A))
       .rejects.toThrow('Booking not found');
     await client.query('UPDATE bookings SET visitor_id = 502 WHERE id = 201');
-    await expect(notifications.queueBookingNotification(client, 201, 'booking_confirmed', A))
+    await expect(enqueue(201, 'booking_confirmed', A))
       .resolves.toMatchObject({ skipped: true });
     await client.query('UPDATE bookings SET visitor_id = 501 WHERE id = 201');
-    const queued = await notifications.queueBookingNotification(client, 201, 'booking_confirmed', A);
+    const queued = await enqueue(201, 'booking_confirmed', A);
     expect(queued.queued).toBe(true);
     const { rows } = await client.query('SELECT location_id,recipient_email FROM notifications WHERE id = $1', [queued.notification.id]);
     expect(rows[0]).toEqual({ location_id: A, recipient_email: 'a@example.invalid' });
-    await expect(notifications.queueBookingNotification(client, 201, 'booking_confirmed', A))
+    await expect(enqueue(201, 'booking_confirmed', A))
       .resolves.toEqual({ duplicate: true });
   } finally {
     process.env.NODE_ENV = previous;

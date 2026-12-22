@@ -1,7 +1,7 @@
 'use strict';
 
-const db = require('../db/pool');
-const { locationScope } = require('../db/locationScope');
+const { tenantQuery } = require('../db/transaction');
+const { operationalScope: locationScope } = require('../db/locationScope');
 const { requestPrediction, requestPeakPeriods } = require('./mlPredictionService');
 
 /**
@@ -10,7 +10,7 @@ const { requestPrediction, requestPeakPeriods } = require('./mlPredictionService
  * should not contribute to future visitor-flow demand.
  */
 async function getSlotPrediction(slotId, locationId = null) {
-  const { rows } = await db.query(
+  const { rows } = await tenantQuery(locationId,
     `SELECT
        s.id,
        s.date,
@@ -67,7 +67,7 @@ async function getSlotPrediction(slotId, locationId = null) {
 async function getPeakPeriods({ date, limit = 5, locationId = null } = {}) {
   // The existing model and Python peak-period service are single-venue.
   // Never return their forecasts to an independent location.
-  const { rows } = await db.query(
+  const { rows } = await tenantQuery(locationId,
     `SELECT id FROM locations WHERE id = ${locationScope(1)}
        AND slug = 'science-express' AND status = 'legacy'`,
     [locationId]

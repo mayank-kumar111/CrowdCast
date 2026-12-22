@@ -78,6 +78,8 @@ class PeakPeriodTests(unittest.TestCase):
             model_path.write_bytes(b"model")
 
             connection = MagicMock()
+            connection.autocommit = False
+            connection.cursor.return_value.__enter__.return_value.fetchall.return_value = [("1",)]
             connection.__enter__.return_value = connection
             connection.__exit__.return_value = False
             slots = pd.DataFrame([

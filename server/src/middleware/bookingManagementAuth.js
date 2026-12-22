@@ -1,7 +1,7 @@
 'use strict';
 
-const db = require('../db/pool');
-const { locationScope } = require('../db/locationScope');
+const { tenantQuery } = require('../db/transaction');
+const { operationalScope: locationScope } = require('../db/locationScope');
 const {
   isBookingManagementSecretConfigured,
   verifyBookingManagementToken,
@@ -32,7 +32,7 @@ async function requireBookingManagement(req, res, next) {
   }
 
   try {
-    const { rows } = await db.query(
+    const { rows } = await tenantQuery(null,
       `SELECT id, booking_ref, management_version, location_id FROM bookings WHERE booking_ref = $1 AND location_id = ${locationScope(2)}`,
       [bookingRef, null]
     );

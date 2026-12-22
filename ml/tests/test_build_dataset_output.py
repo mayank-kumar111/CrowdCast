@@ -35,6 +35,7 @@ class BuildDatasetOutputTests(unittest.TestCase):
                 patch.dict("os.environ", {"DATABASE_URL": "postgresql://test"}),
                 patch("ml.scripts.build_dataset.psycopg2.connect", return_value=nullcontext(object())),
                 patch("ml.scripts.build_dataset.pd.read_sql_query", return_value=dataframe),
+                patch("ml.scripts.build_dataset.bind_legacy_tenant", return_value="1"),
             ):
                 result = build_dataset(output_path)
 

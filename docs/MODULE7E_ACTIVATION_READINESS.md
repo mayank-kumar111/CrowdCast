@@ -55,3 +55,10 @@ RLS are unchanged.
 Use the [local testing guide](LOCAL_TESTING_GUIDE.md) for PowerShell and Bash
 with disposable PostgreSQL databases. Run changed-file checks for fast
 iteration; full CI remains mandatory for schema/security changes.
+
+### 7E.1 follow-up
+
+[Transaction-scoped context and role readiness](MODULE7E1_TENANT_TRANSACTIONS.md)
+implements the Node/Python transaction binding and review-only role grant
+template. Actual runtime credential rollout and real staging rehearsals remain
+release gates.

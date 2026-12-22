@@ -380,3 +380,5 @@ and audit history; no operational activation or real invitations.
 [Module 7D.2 controlled Clerk operations](./docs/MODULE7D2_CONTROLLED_CLERK_OPERATIONS.md): disabled-by-default test-instance provisioning, invitation management and durable reconciliation.
 
 - [Module 7E activation readiness and tenant isolation](docs/MODULE7E_ACTIVATION_READINESS.md)
+
+- [Module 7E.1 tenant-scoped transactions and role readiness](docs/MODULE7E1_TENANT_TRANSACTIONS.md)

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import argparse
 import os
+import sys
 from pathlib import Path
 
 import pandas as pd
@@ -15,6 +16,11 @@ import psycopg2
 from dotenv import load_dotenv
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+# Preserve the documented direct script invocation as well as module imports.
+if __package__ in (None, ""):
+    sys.path.insert(0, str(PROJECT_ROOT))
+from ml.tenant_scope import bind_legacy_tenant
+
 load_dotenv(PROJECT_ROOT / "server" / ".env")
 
 QUERY = """
@@ -79,6 +85,7 @@ def build_dataset(output_path: Path) -> pd.DataFrame:
         )
 
     with psycopg2.connect(database_url) as connection:
+        bind_legacy_tenant(connection)
         dataframe = pd.read_sql_query(QUERY, connection)
 
     dataframe["slot_date"] = pd.to_datetime(dataframe["slot_date"])

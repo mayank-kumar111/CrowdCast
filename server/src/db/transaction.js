@@ -2,8 +2,18 @@
 
 const db = require('./pool');
 
-async function withTransaction(work) {
-  const client = await db.getClient();
+function assertLocationId(locationId) {
+  if (typeof locationId !== 'string' || !/^[1-9][0-9]{0,18}$/.test(locationId) ||
+      BigInt(locationId) > 9223372036854775807n) {
+    throw new TypeError('Trusted location ID must be a positive PostgreSQL bigint string.');
+  }
+  return locationId;
+}
+
+async function withTransaction(work, adapter = db) {
+  const acquire = adapter.getClient?.bind(adapter) || adapter.connect?.bind(adapter);
+  if (!acquire) throw new TypeError('Database adapter must support transactions.');
+  const client = await acquire();
   let discard = false;
   try {
     await client.query('BEGIN');
@@ -14,7 +24,6 @@ async function withTransaction(work) {
     try {
       await client.query('ROLLBACK');
     } catch {
-      // Preserve the original error; discard the potentially unsafe client.
       discard = true;
     }
     throw error;
@@ -23,18 +32,39 @@ async function withTransaction(work) {
   }
 }
 
-// RLS cutover primitive; NOT a substitute for the database role/policy gate.
-// Uses a transaction-local setting, never a session-wide SET, so a pooled
-// connection cannot carry this location into a subsequent transaction.
-async function withTenantTransaction(locationId, work) {
-  if (typeof locationId !== 'string' || !/^[1-9][0-9]{0,18}$/.test(locationId) ||
-      BigInt(locationId) > 9223372036854775807n) {
-    throw new TypeError('Trusted location ID must be a positive PostgreSQL bigint string.');
-  }
-  return withTransaction(async client => {
-    await client.query("SELECT set_config('crowdcast.location_id', $1, true)", [locationId]);
-    return work(client);
-  });
+async function setTenantContext(client, locationId) {
+  await client.query("SELECT set_config('crowdcast.location_id', $1, true)", [assertLocationId(locationId)]);
 }
 
-module.exports = { withTransaction, withTenantTransaction };
+async function withTenantTransaction(locationId, work, adapter = db) {
+  assertLocationId(locationId);
+  return withTransaction(async client => {
+    await setTenantContext(client, locationId);
+    return work(client, locationId);
+  }, adapter);
+}
+
+// The only null-scope fallback is the original public/compatibility venue.
+// Resolve on the same connection and fail closed before any operational SQL.
+async function withOperationalTransaction(locationId, work, adapter = db) {
+  if (locationId != null) return withTenantTransaction(locationId, work, adapter);
+  return withTransaction(async client => {
+    const { rows } = await client.query(
+      "SELECT id::text AS id FROM locations WHERE slug = 'science-express' AND status = 'legacy'"
+    );
+    if (rows.length !== 1) {
+      throw Object.assign(new Error('Legacy location is unavailable.'), { statusCode: 503 });
+    }
+    const resolved = assertLocationId(rows[0].id);
+    await setTenantContext(client, resolved);
+    return work(client, resolved);
+  }, adapter);
+}
+
+// For single-statement work, resolve and bind the scope within a short
+// transaction. Never hold this transaction across HTTP/provider calls.
+async function tenantQuery(locationId, sql, params, adapter = db) {
+  return withOperationalTransaction(locationId, client => client.query(sql, params), adapter);
+}
+
+module.exports = { withTransaction, withTenantTransaction, withOperationalTransaction, tenantQuery };

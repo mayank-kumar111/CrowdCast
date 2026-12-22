@@ -1,6 +1,7 @@
 'use strict';
 
-const { locationScope } = require('../db/locationScope');
+const { withOperationalTransaction, tenantQuery } = require('../db/transaction');
+const { operationalScope: locationScope } = require('../db/locationScope');
 
 const EVENT_CONFIG = {
   booking_confirmed: {
@@ -93,19 +94,19 @@ async function queueBookingNotification(client, bookingId, eventType, locationId
 }
 
 async function getNotificationStats(db, locationId = null) {
-  const { rows } = await db.query(
+  const { rows } = await tenantQuery(locationId,
     `SELECT COUNT(*)::INTEGER AS total,
             COUNT(*) FILTER (WHERE status = 'queued')::INTEGER AS queued,
             COUNT(*) FILTER (WHERE status = 'sent')::INTEGER AS sent,
             COUNT(*) FILTER (WHERE status = 'failed')::INTEGER AS failed
        FROM notifications WHERE location_id = ${locationScope(1)}`,
-    [locationId]
+    [locationId], db
   );
   return rows[0];
 }
 
 async function getNotificationOperationalHealth(db, locationId = null) {
-  const { rows } = await db.query(
+  const { rows } = await tenantQuery(locationId,
     `SELECT COUNT(*)::INTEGER AS total,
             COUNT(*) FILTER (WHERE status = 'queued')::INTEGER AS queued,
             COUNT(*) FILTER (WHERE status = 'sent')::INTEGER AS sent,
@@ -114,7 +115,7 @@ async function getNotificationOperationalHealth(db, locationId = null) {
             MAX(sent_at) AS latest_sent_at,
             MAX(updated_at) AS latest_updated_at
        FROM notifications WHERE location_id = ${locationScope(1)}`,
-    [locationId]
+    [locationId], db
   );
 
   const queue = rows[0] || {
@@ -149,7 +150,7 @@ async function listNotifications(db, { status, limit = 50, page = 1, providerMes
   // Fetch one extra row to detect the next page without a separate count query.
   values.push(pageSize + 1, (pageNumber - 1) * pageSize);
 
-  const { rows } = await db.query(
+  const { rows } = await tenantQuery(locationId,
     `SELECT n.id, n.booking_id, b.booking_ref, n.channel, n.event_type,
             n.recipient_email, n.subject, n.body_text, n.status, n.attempts,
             n.provider_message_id, n.last_error, n.delivery_review_required, n.created_at, n.sent_at, n.updated_at
@@ -158,7 +159,7 @@ async function listNotifications(db, { status, limit = 50, page = 1, providerMes
        ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
       ORDER BY n.created_at DESC, n.id DESC
       LIMIT $${values.length - 1} OFFSET $${values.length}`,
-    values
+    values, db
   );
 
   return {
@@ -172,38 +173,24 @@ async function listNotifications(db, { status, limit = 50, page = 1, providerMes
 }
 
 async function requeueFailedNotification(db, notificationId, locationId = null) {
-  // The project DB adapter exposes getClient(); also accept a native pg Pool.
-  const getClient = typeof db.getClient === 'function'
-    ? db.getClient.bind(db)
-    : db.connect?.bind(db);
-  if (!getClient) {
-    throw new TypeError('Database adapter must expose getClient() or connect().');
-  }
-  const client = await getClient();
-  let discard = false;
-
-  try {
-    await client.query('BEGIN');
-
+  return withOperationalTransaction(locationId, async (client, scope) => {
+    locationId = scope;
     const { rows } = await client.query(
       `SELECT id, status, delivery_review_required, delivery_claim_token FROM notifications WHERE id = $1 AND location_id = ${locationScope(2)} FOR UPDATE`,
       [notificationId, locationId]
     );
 
     if (!rows.length) {
-      await client.query('COMMIT');
       return { notFound: true };
     }
 
     const notification = rows[0];
 
     if (notification.delivery_review_required || notification.delivery_claim_token) {
-      await client.query('COMMIT');
       return { reviewRequired: true };
     }
 
     if (notification.status !== 'failed') {
-      await client.query('COMMIT');
       return { invalidStatus: notification.status };
     }
 
@@ -216,20 +203,8 @@ async function requeueFailedNotification(db, notificationId, locationId = null) 
       [notificationId, locationId]
     );
 
-    await client.query('COMMIT');
-
     return { notification: updatedRows[0] };
-  } catch (error) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      // Preserve the original error; do not reuse an uncertain connection.
-      discard = true;
-    }
-    throw error;
-  } finally {
-    client.release(discard);
-  }
+  }, db);
 }
 
 module.exports = {
