@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-22; baseline main `bbd233c`, PR #45 merged. Confirm current
+As of 2026-12-22; baseline main `9cdea96`, PR #46 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -10,6 +10,12 @@ branch, PRs and CI before edits; this document is not live status.
   not enabled. See [architecture](MODULE7_MULTI_TENANT_ARCHITECTURE.md).
 - PR #44: Windows/Linux local test runner; PR #45: dependency remediation and
   Windows verification documentation.
+
+- PR #46: compact AI context, agent instructions and state handoff; full CI
+  run 51013084983 passed.
+- Phase 2: changed-area tests, committed path index, local health report,
+  opt-in hook, PR/prompt templates and [workflow ADR](adr/0001-safe-local-first-ci.md).
+  Verify the Phase 2 PR and CI before treating it as merged.
 
 ## Last verified baseline
 - User's Windows report on 2026-12-22 (lockfiles `39fd5f8`): 205 backend

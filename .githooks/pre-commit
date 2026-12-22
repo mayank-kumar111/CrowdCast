@@ -1,0 +1,6 @@
+#!/bin/sh
+# Opt-in, fast, no network or external services. Suppress diff text.
+if ! git diff --cached --check --no-ext-diff >/dev/null 2>&1; then
+  printf '%s\n' 'Staged patch check failed. Review git diff --cached --check locally.' >&2
+  exit 1
+fi
