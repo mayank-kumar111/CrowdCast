@@ -1,8 +1,7 @@
 'use strict';
 
-const db = require('../db/pool');
-const { locationScope } = require('../db/locationScope');
-const { withTransaction } = require('../db/transaction');
+const { operationalScope: locationScope } = require('../db/locationScope');
+const { withOperationalTransaction, tenantQuery } = require('../db/transaction');
 const { generateBookingRef, generateConfirmationCode } = require('../utils/codeGenerator');
 const { refreshSlotStatus } = require('./slotService');
 const { queueBookingNotification } = require('./notificationService');
@@ -56,7 +55,7 @@ const BOOKING_SELECT = `
  * @throws {Error} with .statusCode = 409 if slot is closed
  */
 async function createBooking(data, locationId = null, client = null) {
-  if (!client) return withTransaction(tx => createBooking(data, locationId, tx));
+  if (!client) return withOperationalTransaction(locationId, (tx, scope) => createBooking(data, scope, tx));
   const { slot_id, visitor_count, booking_type, visitor_id, school_group_id } = data;
 
   // Lock the slot row for this transaction
@@ -136,7 +135,7 @@ async function createBooking(data, locationId = null, client = null) {
  * Look up a booking by its booking_ref.
  */
 async function getBookingByRef(booking_ref, locationId = null, expectedManagementVersion = null) {
-  const { rows } = await db.query(
+  const { rows } = await tenantQuery(locationId,
     BOOKING_SELECT + ` WHERE b.booking_ref = $1 AND b.location_id = ${locationScope(2)} AND ($3::integer IS NULL OR b.management_version = $3)`,
     [booking_ref.toUpperCase(), locationId, expectedManagementVersion]
   );
@@ -147,7 +146,7 @@ async function getBookingByRef(booking_ref, locationId = null, expectedManagemen
  * Look up a booking by its confirmation_code (used by QR scan).
  */
 async function getBookingByConfirmationCode(code, locationId = null) {
-  const { rows } = await db.query(
+  const { rows } = await tenantQuery(locationId,
     BOOKING_SELECT + ` WHERE b.confirmation_code = $1 AND b.location_id = ${locationScope(2)}`,
     [code.toUpperCase(), locationId]
   );
@@ -159,10 +158,8 @@ async function getBookingByConfirmationCode(code, locationId = null) {
  * Restores the slot's booked_count and recalculates status.
  */
 async function cancelBooking(booking_ref, expectedManagementVersion, locationId = null) {
-  const client = await db.getClient();
-  let discard = false;
-  try {
-    await client.query('BEGIN');
+  return withOperationalTransaction(locationId, async (client, scope) => {
+    locationId = scope;
 
     const bookingResult = await client.query(
       `SELECT id, slot_id, visitor_count, status, management_version, location_id FROM bookings WHERE booking_ref = $1 AND location_id = ${locationScope(2)} FOR UPDATE`,
@@ -219,14 +216,8 @@ async function cancelBooking(booking_ref, expectedManagementVersion, locationId 
 
     await refreshSlotStatus(client, booking.slot_id, booking.location_id);
     await queueBookingNotification(client, booking.id, 'booking_cancelled', booking.location_id);
-    await client.query('COMMIT');
     return updated.rows[0];
-  } catch (err) {
-    try { await client.query('ROLLBACK'); } catch { discard = true; }
-    throw err;
-  } finally {
-    client.release(discard);
-  }
+  });
 }
 
 /**
@@ -234,10 +225,8 @@ async function cancelBooking(booking_ref, expectedManagementVersion, locationId 
  * Validates capacity on the new slot, updates old slot count.
  */
 async function rescheduleBooking(booking_ref, new_slot_id, expectedManagementVersion, locationId = null) {
-  const client = await db.getClient();
-  let discard = false;
-  try {
-    await client.query('BEGIN');
+  return withOperationalTransaction(locationId, async (client, scope) => {
+    locationId = scope;
 
     // Lock the booking
     const bookingResult = await client.query(
@@ -330,14 +319,8 @@ async function rescheduleBooking(booking_ref, new_slot_id, expectedManagementVer
     await refreshSlotStatus(client, new_slot_id, booking.location_id);
     await queueBookingNotification(client, booking.id, 'booking_rescheduled', booking.location_id);
 
-    await client.query('COMMIT');
     return updated.rows[0];
-  } catch (err) {
-    try { await client.query('ROLLBACK'); } catch { discard = true; }
-    throw err;
-  } finally {
-    client.release(discard);
-  }
+  });
 }
 
 /**
@@ -345,11 +328,8 @@ async function rescheduleBooking(booking_ref, new_slot_id, expectedManagementVer
  * returns the same response whether or not the reference exists.
  */
 async function requestManagementLink(booking_ref, locationId = null) {
-  const client = await db.getClient();
-  let discard = false;
-
-  try {
-    await client.query('BEGIN');
+  return withOperationalTransaction(locationId, async (client, scope) => {
+    locationId = scope;
 
     const { rows } = await client.query(
       `SELECT b.id, b.location_id, b.status, s.date AS slot_date, s.end_time AS slot_end_time
@@ -361,7 +341,6 @@ async function requestManagementLink(booking_ref, locationId = null) {
     );
 
     if (!rows.length) {
-      await client.query('COMMIT');
       return { queued: false };
     }
 
@@ -369,19 +348,12 @@ async function requestManagementLink(booking_ref, locationId = null) {
     const expiresAt = getManagementTokenExpiry(booking.slot_date, booking.slot_end_time);
 
     if (['cancelled', 'completed'].includes(booking.status) || expiresAt === null) {
-      await client.query('COMMIT');
       return { queued: false };
     }
 
     const queued = await queueBookingNotification(client, rows[0].id, 'booking_management_link', booking.location_id);
-    await client.query('COMMIT');
     return { queued: Boolean(queued.queued), duplicate: Boolean(queued.duplicate) };
-  } catch (err) {
-    try { await client.query('ROLLBACK'); } catch { discard = true; }
-    throw err;
-  } finally {
-    client.release(discard);
-  }
+  });
 }
 
 module.exports = {

@@ -1,7 +1,7 @@
 'use strict';
 
-const db = require('../db/pool');
-const { locationScope } = require('../db/locationScope');
+const { withOperationalTransaction, tenantQuery } = require('../db/transaction');
+const { operationalScope: locationScope } = require('../db/locationScope');
 
 const EVENT_SELECT = `
   SELECT
@@ -23,10 +23,8 @@ const EVENT_SELECT = `
 `;
 
 async function recordEvent({ booking_ref, event_type, source = 'staff' }, locationId = null) {
-  const client = await db.getClient();
-  let discard = false;
-  try {
-    await client.query('BEGIN');
+  return withOperationalTransaction(locationId, async (client, scope) => {
+    locationId = scope;
 
     const bookingResult = await client.query(
       `SELECT b.id, b.location_id, b.booking_ref, b.slot_id, b.visitor_count, b.status,
@@ -86,31 +84,26 @@ async function recordEvent({ booking_ref, event_type, source = 'staff' }, locati
       );
     }
 
-    await client.query('COMMIT');
     return { ...result.rows[0], booking_ref: booking.booking_ref };
-  } catch (err) {
-    try { await client.query('ROLLBACK'); } catch { discard = true; }
-    throw err;
-  } finally {
-    client.release(discard);
-  }
+  });
 }
 
 async function getBookingVisitStatus(booking_ref, locationId = null) {
-  const { rows } = await db.query(
+  const { rows } = await tenantQuery(locationId,
     EVENT_SELECT + ` WHERE b.booking_ref = $1 AND b.location_id = ${locationScope(2)} ORDER BY e.scanned_at DESC, e.id DESC`,
     [String(booking_ref).trim().toUpperCase(), locationId]
   );
   return rows;
 }
 
-async function getLiveCrowd({ date, locationId = null } = {}) {
+async function getLiveCrowd({ date, locationId = null } = {}, client = null) {
+  if (!client) return withOperationalTransaction(locationId, (tx, scope) => getLiveCrowd({ date, locationId: scope }, tx));
   const params = [locationId];
   const dateCondition = date
     ? `AND s.date = $${params.push(date)}`
     : 'AND s.date = CURRENT_DATE AND e.scanned_at::date = CURRENT_DATE';
 
-  const { rows } = await db.query(
+  const { rows } = await client.query(
     `WITH latest AS (
        SELECT DISTINCT ON (e.booking_id)
          e.booking_id, e.event_type, e.visitor_count, e.scanned_at,
@@ -136,7 +129,7 @@ async function getLiveCrowd({ date, locationId = null } = {}) {
   const slotParams = date ? [locationId, date] : [locationId];
   const slotDateCondition = date ? 'AND s.date = $2' : 'AND s.date = CURRENT_DATE';
   const scanDateCondition = date ? '' : 'AND e.scanned_at::date = CURRENT_DATE';
-  const slotRows = await db.query(
+  const slotRows = await client.query(
     `SELECT s.id, s.date, s.start_time, s.end_time, s.capacity,
             COALESCE(SUM(CASE WHEN latest.event_type = 'entry' THEN latest.visitor_count ELSE 0 END), 0)::INTEGER AS live_count
      FROM slots s

@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-22; baseline main `92a2727`, PR #49 merged. Confirm current
+As of 2026-12-22; baseline main `3820f49`, PR #50 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -37,8 +37,12 @@ PR #49 merged; preceding CI passed 230 backend tests / 41 suites, 18 ML,
 28 script tests, 9 migrations and replay; frontend build passed, 13 lint
 warnings and no errors.
 7E: [readiness report, durable outbox claims and isolation rehearsal](MODULE7E_ACTIVATION_READINESS.md).
-Next: scoped runtime transactions, least-privilege roles, venue-aware public
-booking/ML, approved two-organization staging rehearsal. No activation.
+PR #50 CI run 51024258432 passed (239 backend tests / 41 suites, 18 ML,
+28 scripts, 10 migrations and replay; frontend build passed, 13 lint warnings).
+7E.1: [transaction scope and role readiness](MODULE7E1_TENANT_TRANSACTIONS.md);
+Node operational and Python legacy reads now bind context within transactions.
+Role template is review-only. Next: actual staging role verification,
+venue-aware public booking/ML, and two-organization rehearsal. No activation.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:

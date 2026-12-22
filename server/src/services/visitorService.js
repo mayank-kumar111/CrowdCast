@@ -1,9 +1,10 @@
 'use strict';
 
-const db = require('../db/pool');
-const { locationScope } = require('../db/locationScope');
+const { withOperationalTransaction } = require('../db/transaction');
+const { operationalScope: locationScope } = require('../db/locationScope');
 
-async function findByEmail(email, locationId = null, client = db) {
+async function findByEmail(email, locationId = null, client = null) {
+  if (!client) return withOperationalTransaction(locationId, (tx, scope) => findByEmail(email, scope, tx));
   const { rows } = await client.query(
     `SELECT * FROM visitors WHERE email = $1 AND location_id = ${locationScope(2)}`,
     [email.toLowerCase(), locationId]
@@ -22,13 +23,15 @@ async function insertVisitor({ full_name, email, mobile, age_group, city }, loca
   return rows[0] || null;
 }
 
-async function createVisitor(data, locationId = null, client = db) {
+async function createVisitor(data, locationId = null, client = null) {
+  if (!client) return withOperationalTransaction(locationId, (tx, scope) => createVisitor(data, scope, tx));
   return insertVisitor(data, locationId, client, false);
 }
 
 // The unique index arbitrates concurrent requests; an existing profile is
 // never overwritten. The follow-up statement sees the winning committed row.
-async function upsertVisitor(data, locationId = null, client = db) {
+async function upsertVisitor(data, locationId = null, client = null) {
+  if (!client) return withOperationalTransaction(locationId, (tx, scope) => upsertVisitor(data, scope, tx));
   const visitor = await insertVisitor(data, locationId, client, true);
   if (visitor) return { visitor, created: true };
 

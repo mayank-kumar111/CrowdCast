@@ -1,7 +1,7 @@
 'use strict';
 
-const db = require('../db/pool');
-const { locationScope } = require('../db/locationScope');
+const { tenantQuery } = require('../db/transaction');
+const { operationalScope: locationScope } = require('../db/locationScope');
 
 /**
  * Compute slot status based on booked_count and capacity.
@@ -37,7 +37,7 @@ async function listSlots({ date, includeAll = false, locationId = null } = {}) {
   }
   text += ' ORDER BY date ASC, start_time ASC';
 
-  const { rows } = await db.query(text, params);
+  const { rows } = await tenantQuery(locationId, text, params);
   return rows;
 }
 
@@ -45,7 +45,7 @@ async function listSlots({ date, includeAll = false, locationId = null } = {}) {
  * Get a single slot by ID.
  */
 async function getSlotById(id, locationId = null) {
-  const { rows } = await db.query(
+  const { rows } = await tenantQuery(locationId,
     `SELECT * FROM slots WHERE id = $1 AND location_id = ${locationScope(2)}`,
     [id, locationId]
   );
@@ -57,7 +57,7 @@ async function getSlotById(id, locationId = null) {
  * Checks for duplicate (date, start_time) and invalid time range.
  */
 async function createSlot({ date, start_time, end_time, capacity }, locationId = null) {
-  const { rows } = await db.query(
+  const { rows } = await tenantQuery(locationId,
     `INSERT INTO slots (date, start_time, end_time, capacity, booked_count, status, location_id)
      VALUES ($1, $2, $3, $4, 0, 'available', ${locationScope(5)})
      RETURNING *`,
@@ -70,7 +70,7 @@ async function createSlot({ date, start_time, end_time, capacity }, locationId =
  * Update a slot's status explicitly (admin override).
  */
 async function updateSlotStatus(id, status, locationId = null) {
-  const { rows } = await db.query(
+  const { rows } = await tenantQuery(locationId,
     `UPDATE slots SET status = $1 WHERE id = $2 AND location_id = ${locationScope(3)} RETURNING *`,
     [status, id, locationId]
   );

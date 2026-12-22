@@ -20,6 +20,7 @@ beforeAll(async () => {
   await client.query("INSERT INTO notifications(id,booking_id,event_type,recipient_email,subject,body_text,notification_key,location_id) VALUES (401,301,'booking_confirmed','legacy@example.invalid','Legacy','Test','key-a',$1),(402,302,'booking_confirmed','foreign@example.invalid','Foreign','Test','key-b',$2),(403,NULL,'booking_cancelled','orphan@example.invalid','Orphan','Test','key-c',$1)",[A,B]);
   await client.query("INSERT INTO notification_worker_heartbeat(worker_name,status,total_processed) VALUES ('notification','running',5)");
   jest.spyOn(db.pool,'query').mockImplementation((sql,params)=>client.query(sql,params));
+  jest.spyOn(db.pool,'connect').mockImplementation(async()=>({query:(sql,params)=>client.query(sql,params),release:()=>{}}));
   process.env.BOOKING_MANAGEMENT_SECRET='test-only-booking-management-secret-32-bytes-minimum';
   process.env.CLIENT_URL='https://crowdcast.example';
 });
@@ -73,7 +74,7 @@ test('expired claims are quarantined only in legacy scope, with no automatic or 
 });
 
 test('late success can finalize a quarantined original claim without a second send', async () => {
-  const adapter={query:(sql,params)=>client.query(sql,params)};
+  const adapter={query:(sql,params)=>client.query(sql,params),connect:async()=>({query:(sql,params)=>client.query(sql,params),release:()=>{}})};
   await client.query("UPDATE notifications SET status='queued',delivery_claim_token=NULL,delivery_claimed_at=NULL,delivery_review_required=FALSE WHERE id=403");
   let started;
   const inFlight = new Promise(resolve=>{started=resolve;});

@@ -1,7 +1,7 @@
 'use strict';
 
 jest.mock('../src/db/pool', () => ({
-  pool: { query: jest.fn() },
+  pool: { query: jest.fn(), connect: jest.fn() },
 }));
 
 const { pool } = require('../src/db/pool');
@@ -20,6 +20,10 @@ beforeEach(() => {
   process.env.BOOKING_MANAGEMENT_SECRET = SECRET;
   process.env.CLIENT_URL = 'https://crowdcast.example';
   pool.query.mockReset();
+  pool.connect.mockResolvedValue({release:jest.fn(),query:(sql,params)=>{
+    if (['BEGIN','COMMIT','ROLLBACK'].includes(sql) || sql.startsWith('SELECT set_config')) return Promise.resolve({rows:[]});
+    return pool.query(sql,params);
+  }});
 });
 
 afterAll(() => {

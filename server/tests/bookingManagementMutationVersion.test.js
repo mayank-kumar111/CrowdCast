@@ -18,6 +18,8 @@ const bookingService = require('../src/services/bookingService');
 function makeClient({ managementVersion = 2 } = {}) {
   return {
     query: jest.fn(async (sql) => {
+      if (sql.startsWith('SELECT id::text AS id FROM locations')) return {rows:[{id:'1'}]};
+      if (sql.startsWith('SELECT set_config')) return {rows:[]};
       if (sql === 'BEGIN' || sql === 'ROLLBACK' || sql === 'COMMIT') return { rows: [] };
       if (String(sql).includes('SELECT id, slot_id, visitor_count, status, management_version')) {
         return {

@@ -2,7 +2,8 @@
 
 const { randomUUID } = require('crypto');
 const { pool } = require('../db/pool');
-const { locationScope } = require('../db/locationScope');
+const { tenantQuery } = require('../db/transaction');
+const { operationalScope: locationScope } = require('../db/locationScope');
 const {
   createBookingManagementToken,
   getManagementTokenExpiry,
@@ -60,14 +61,14 @@ async function appendBookingManagementLink(notification) {
     throw new Error('Secure booking links require HTTPS in production.');
   }
 
-  const { rows } = await pool.query(
+  const { rows } = await tenantQuery(notification.location_id,
     `SELECT b.id, b.booking_ref, b.management_version, b.status,
             s.date AS slot_date, s.end_time AS slot_end_time
        FROM bookings b
        JOIN slots s ON s.id = b.slot_id AND s.location_id = b.location_id
        JOIN locations l ON l.id = b.location_id AND l.slug = 'science-express' AND l.status = 'legacy'
       WHERE b.id = $1 AND b.location_id = $2`,
-    [notification.booking_id, notification.location_id]
+    [notification.booking_id, notification.location_id], pool
   );
   if (!rows.length) return notification.body_text;
 
@@ -148,14 +149,14 @@ async function processNotification(notificationId, {
   const token = randomUUID();
   // A single committed update claims the row. No session lock or transaction
   // remains open during the external call, including with transaction pooling.
-  const { rows } = await db.query(
+  const { rows } = await tenantQuery(null,
     `UPDATE notifications SET delivery_claim_token = $2, delivery_claimed_at = NOW(),
       attempts = attempts + 1, last_error = NULL
       WHERE id = $1 AND location_id = ${locationScope(3)} AND status = 'queued'
         AND delivery_claim_token IS NULL AND NOT delivery_review_required
       RETURNING id, booking_id, event_type, recipient_email, subject, body_text,
         status, attempts, notification_key, location_id`,
-    [notificationId, token, null]
+    [notificationId, token, null], db
   );
   if (!rows.length) return { status: 'skipped', notificationId };
   const notification = rows[0];
@@ -169,25 +170,25 @@ async function processNotification(notificationId, {
     const status = safe && attempts < maxAttempts ? 'queued' : 'failed';
     const message = safe ? String(error.message).slice(0, 4000) :
       'Delivery outcome uncertain; reconcile with provider before any retry.';
-    const updated = await db.query(
+    const updated = await tenantQuery(notification.location_id,
       `UPDATE notifications SET status = $2, last_error = $3,
         delivery_review_required = NOT $6::boolean,
         delivery_claim_token = CASE WHEN $6 THEN NULL ELSE delivery_claim_token END,
         delivery_claimed_at = CASE WHEN $6 THEN NULL ELSE delivery_claimed_at END
         WHERE id = $1 AND location_id = $4 AND delivery_claim_token = $5
         RETURNING id`,
-      [notificationId, status, message, notification.location_id, token, safe]
+      [notificationId, status, message, notification.location_id, token, safe], db
     );
     if (!updated.rows.length) throw new Error('Notification claim lost during failure finalization.');
     return { status, notificationId, attempts, error: message };
   }
   // DB finalization failure must not be misclassified as a provider rejection.
-  const updated = await db.query(
+  const updated = await tenantQuery(notification.location_id,
     `UPDATE notifications SET status = 'sent', provider_message_id = $2,
       sent_at = NOW(), last_error = NULL, delivery_claim_token = NULL,
       delivery_claimed_at = NULL, delivery_review_required = FALSE
       WHERE id = $1 AND location_id = $3 AND delivery_claim_token = $4 RETURNING id`,
-    [notificationId, result.providerMessageId, notification.location_id, token]
+    [notificationId, result.providerMessageId, notification.location_id, token], db
   );
   if (!updated.rows.length) throw new Error('Notification claim lost during success finalization.');
   return { status: 'sent', notificationId, attempts, providerMessageId: result.providerMessageId };
@@ -203,18 +204,18 @@ async function processQueuedNotifications({
 
   // Never reclaim an expired claim: the provider may already have accepted it.
   // Keep the token so a delayed original worker can safely finalize its result.
-  await db.query(
+  await tenantQuery(null,
     `UPDATE notifications SET status = 'failed', delivery_review_required = TRUE,
       last_error = 'Delivery claim expired; reconcile with provider before any retry.'
       WHERE status = 'queued' AND location_id = ${locationScope(1)}
         AND delivery_claimed_at < NOW() - INTERVAL '15 minutes'`,
-    [null]
+    [null], db
   );
-  const { rows } = await db.query(
+  const { rows } = await tenantQuery(null,
     'SELECT id FROM notifications ' +
     `WHERE status = 'queued' AND location_id = ${locationScope(2)} AND delivery_claim_token IS NULL AND NOT delivery_review_required ` +
     'ORDER BY created_at ASC, id ASC LIMIT $1',
-    [limit, null]
+    [limit, null], db
   );
 
   const results = [];

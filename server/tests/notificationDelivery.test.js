@@ -5,6 +5,13 @@ const {
   processQueuedNotifications,
 } = require('../src/services/notificationDeliveryService');
 
+function fakeClient(query) {
+  return {release:jest.fn(),query:async (sql,params) => {
+    if (sql.startsWith('SELECT id::text AS id FROM locations')) return {rows:[{id:'9007199254740993'}]};
+    if (['BEGIN','COMMIT','ROLLBACK'].includes(sql) || sql.startsWith('SELECT set_config')) return {rows:[]};
+    return query(sql,params);
+  }};
+}
 function createFakeDb(notification, { finalizeFails = false } = {}) {
   const state = { location_id: '9007199254740993', ...notification };
   const query = jest.fn(async (sql, params = []) => {
@@ -31,7 +38,7 @@ function createFakeDb(notification, { finalizeFails = false } = {}) {
     }
     throw new Error('Unexpected SQL: ' + normalized);
   });
-  return { state, query };
+  return { state, query, connect: async () => fakeClient(query) };
 }
 describe('Notification delivery service', () => {
   test('marks a notification as sent after successful delivery', async () => {
@@ -126,6 +133,7 @@ describe('Notification delivery service', () => {
       }),
     };
 
+    db.connect = async () => fakeClient(db.query);
     const sendFn = jest.fn(async (notification) => {
       processed.push(notification.id);
       return { providerMessageId: 'email-' + notification.id };

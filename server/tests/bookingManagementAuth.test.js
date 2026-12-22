@@ -1,7 +1,7 @@
 'use strict';
 
 jest.mock('../src/db/pool', () => ({
-  query: jest.fn(),
+  query: jest.fn(), getClient: jest.fn(),
 }));
 
 const express = require('express');
@@ -26,6 +26,11 @@ beforeEach(() => {
   process.env.BOOKING_MANAGEMENT_SECRET = SECRET;
   db.query.mockReset();
   db.query.mockResolvedValue({ rows: [BOOKING] });
+  db.getClient.mockResolvedValue({ release: jest.fn(), query: (sql, params) => {
+    if (sql.startsWith('SELECT id::text AS id FROM locations')) return Promise.resolve({rows:[{id:BOOKING.location_id}]});
+    if (['BEGIN','COMMIT','ROLLBACK'].includes(sql) || sql.startsWith('SELECT set_config')) return Promise.resolve({rows:[]});
+    return db.query(sql, params);
+  }});
 });
 
 afterAll(() => {
@@ -60,7 +65,7 @@ describe('booking management authorization middleware', () => {
     expect(response.body.booking.bookingId).toBe(42);
     expect(response.body.booking.version).toBe(3);
     expect(response.body.booking.locationId).toBe(BOOKING.location_id);
-    expect(db.query).toHaveBeenCalledWith(expect.stringContaining('AND location_id = COALESCE'), ['SE-261017-A1B2', null]);
+    expect(db.query).toHaveBeenCalledWith(expect.stringContaining('AND location_id = CASE WHEN COALESCE'), ['SE-261017-A1B2', null]);
   });
 
   test('rejects a token signed for a different booking', async () => {

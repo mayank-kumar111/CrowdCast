@@ -15,6 +15,8 @@ function createFakeDb({ status = 'failed', exists = true, review = false, claim 
     async query(sql, params = []) {
       const normalized = sql.replace(/\s+/g, ' ').trim().toUpperCase();
 
+      if (normalized.startsWith('SELECT ID::TEXT AS ID FROM LOCATIONS')) return {rows:[{id:'1'}]};
+      if (normalized.startsWith('SELECT SET_CONFIG')) return {rows:[]};
       if (normalized === 'BEGIN' || normalized === 'COMMIT' || normalized === 'ROLLBACK') {
         return { rows: [] };
       }
