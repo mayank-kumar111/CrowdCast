@@ -152,7 +152,7 @@ async function listNotifications(db, { status, limit = 50, page = 1, providerMes
   const { rows } = await db.query(
     `SELECT n.id, n.booking_id, b.booking_ref, n.channel, n.event_type,
             n.recipient_email, n.subject, n.body_text, n.status, n.attempts,
-            n.provider_message_id, n.last_error, n.created_at, n.sent_at, n.updated_at
+            n.provider_message_id, n.last_error, n.delivery_review_required, n.created_at, n.sent_at, n.updated_at
        FROM notifications n
        LEFT JOIN bookings b ON b.id = n.booking_id AND b.location_id = n.location_id
        ${conditions.length ? `WHERE ${conditions.join(' AND ')}` : ''}
@@ -186,7 +186,7 @@ async function requeueFailedNotification(db, notificationId, locationId = null) 
     await client.query('BEGIN');
 
     const { rows } = await client.query(
-      `SELECT id, status FROM notifications WHERE id = $1 AND location_id = ${locationScope(2)} FOR UPDATE`,
+      `SELECT id, status, delivery_review_required, delivery_claim_token FROM notifications WHERE id = $1 AND location_id = ${locationScope(2)} FOR UPDATE`,
       [notificationId, locationId]
     );
 
@@ -196,6 +196,11 @@ async function requeueFailedNotification(db, notificationId, locationId = null) 
     }
 
     const notification = rows[0];
+
+    if (notification.delivery_review_required || notification.delivery_claim_token) {
+      await client.query('COMMIT');
+      return { reviewRequired: true };
+    }
 
     if (notification.status !== 'failed') {
       await client.query('COMMIT');

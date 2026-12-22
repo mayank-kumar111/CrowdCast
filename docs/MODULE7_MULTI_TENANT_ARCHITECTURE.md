@@ -120,3 +120,9 @@ See [Module 7B — Tenant Database Architecture](./MODULE7B_TENANT_DATABASE_ARCH
 ## 8. Subsequent product roadmap
 
 After Module 7 isolation is complete: original professional UI/UX and design system (Module 8); public discovery and destination details (9); crowd forecasts and heatmaps with source/uncertainty labels (10); crowd-aware trip planner and grounded multilingual assistant (11); virtual queues and ticket wallet (12); optional paid tickets/passes and commercial operations (13); production verification, observability, privacy and resilience (14). Security/testing belongs in every increment. Add Redis, real-time infrastructure, geospatial indexing, and 3D assets only when measured requirements justify them. No claim of market uniqueness or prediction accuracy without research and validated data.
+
+### Module 7E — activation readiness
+
+See [activation readiness and cutover checklist](MODULE7E_ACTIVATION_READINESS.md).
+Durable outbox claims and symmetric disposable tenant rehearsals do not lift
+legacy constraints or enable RLS.

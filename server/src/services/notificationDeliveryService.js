@@ -1,5 +1,6 @@
 'use strict';
 
+const { randomUUID } = require('crypto');
 const { pool } = require('../db/pool');
 const { locationScope } = require('../db/locationScope');
 const {
@@ -22,16 +23,8 @@ function getNotificationRuntimeConfig() {
   };
 }
 
-function getErrorMessage(error) {
-  if (!error) return 'Unknown notification delivery error.';
-  if (typeof error === 'string') return error;
-  if (error.message) return error.message;
-
-  try {
-    return JSON.stringify(error);
-  } catch {
-    return String(error);
-  }
+function rejectedDelivery(message) {
+  return Object.assign(new Error(message), { deliveryRejected: true });
 }
 
 async function getResendClient() {
@@ -110,12 +103,15 @@ async function appendBookingManagementLink(notification) {
 }
 
 async function sendNotificationEmail(notification) {
-  if (!process.env.RESEND_FROM_EMAIL) {
-    throw new Error('RESEND_FROM_EMAIL is not configured.');
+  let resend;
+  let bodyText;
+  try {
+    if (!process.env.RESEND_FROM_EMAIL) throw new Error('Missing sender');
+    resend = await getResendClient();
+    bodyText = await appendBookingManagementLink(notification);
+  } catch {
+    throw rejectedDelivery('Notification preflight failed; provider was not called.');
   }
-
-  const resend = await getResendClient();
-  const bodyText = await appendBookingManagementLink(notification);
   const { data, error } = await resend.emails.send(
     {
       from: process.env.RESEND_FROM_EMAIL,
@@ -129,7 +125,12 @@ async function sendNotificationEmail(notification) {
   );
 
   if (error) {
-    throw new Error(getErrorMessage(error));
+    // Only explicit rejection responses are safe to retry. Timeouts, conflicts,
+    // network failures and unknown outcomes require operator reconciliation.
+    if ([400, 401, 403, 404, 422, 429].includes(error.statusCode)) {
+      throw rejectedDelivery('Provider rejected notification (' + error.statusCode + ').');
+    }
+    throw new Error('Provider delivery outcome is uncertain.');
   }
 
   if (!data?.id) {
@@ -144,96 +145,52 @@ async function processNotification(notificationId, {
   sendFn = sendNotificationEmail,
   maxAttempts = getNotificationRuntimeConfig().maxAttempts,
 } = {}) {
-  const client = await db.connect();
-  let discard = false;
-  let locked = false;
-
+  const token = randomUUID();
+  // A single committed update claims the row. No session lock or transaction
+  // remains open during the external call, including with transaction pooling.
+  const { rows } = await db.query(
+    `UPDATE notifications SET delivery_claim_token = $2, delivery_claimed_at = NOW(),
+      attempts = attempts + 1, last_error = NULL
+      WHERE id = $1 AND location_id = ${locationScope(3)} AND status = 'queued'
+        AND delivery_claim_token IS NULL AND NOT delivery_review_required
+      RETURNING id, booking_id, event_type, recipient_email, subject, body_text,
+        status, attempts, notification_key, location_id`,
+    [notificationId, token, null]
+  );
+  if (!rows.length) return { status: 'skipped', notificationId };
+  const notification = rows[0];
+  const attempts = notification.attempts;
+  let result;
   try {
-    // Connection-level advisory lock prevents two worker runs from sending the
-    // same notification concurrently without holding a PostgreSQL transaction
-    // open while waiting on the external email provider.
-    await client.query('SELECT pg_advisory_lock($1)', [notificationId]);
-    locked = true;
-
-    await client.query('BEGIN');
-
-    const { rows } = await client.query(
-      'SELECT id, booking_id, event_type, recipient_email, subject, body_text, ' +
-      'status, attempts, notification_key, location_id ' +
-      `FROM notifications WHERE id = $1 AND status = 'queued' AND location_id = ${locationScope(2)} FOR UPDATE`,
-      [notificationId, null]
-    );
-
-    if (!rows.length) {
-      await client.query('COMMIT');
-      return { status: 'skipped', notificationId };
-    }
-
-    const notification = rows[0];
-    const attemptNumber = notification.attempts + 1;
-
-    await client.query(
-      'UPDATE notifications SET attempts = $2, last_error = NULL WHERE id = $1 AND location_id = $3',
-      [notificationId, attemptNumber, notification.location_id]
-    );
-
-    await client.query('COMMIT');
-
-    try {
-      const result = await sendFn(notification);
-
-      await client.query(
-        'UPDATE notifications SET status = \'sent\', provider_message_id = $2, ' +
-        'sent_at = NOW(), last_error = NULL WHERE id = $1 AND location_id = $3',
-        [notificationId, result.providerMessageId, notification.location_id]
-      );
-
-      return {
-        status: 'sent',
-        notificationId,
-        attempts: attemptNumber,
-        providerMessageId: result.providerMessageId,
-      };
-    } catch (error) {
-      const errorMessage = getErrorMessage(error).slice(0, 4000);
-      const nextStatus = attemptNumber >= maxAttempts ? 'failed' : 'queued';
-
-      await client.query(
-        'UPDATE notifications SET status = $2, last_error = $3 WHERE id = $1 AND location_id = $4',
-        [notificationId, nextStatus, errorMessage, notification.location_id]
-      );
-
-      return {
-        status: nextStatus,
-        notificationId,
-        attempts: attemptNumber,
-        error: errorMessage,
-      };
-    }
+    result = await sendFn(notification);
+    if (!result?.providerMessageId) throw new Error('Missing provider message ID');
   } catch (error) {
-    try {
-      await client.query('ROLLBACK');
-    } catch {
-      // Preserve the original error and discard a connection with unknown state.
-      discard = true;
-    }
-    throw error;
-  } finally {
-    if (locked) {
-      try {
-        const { rows } = await client.query('SELECT pg_advisory_unlock($1) AS unlocked', [notificationId]);
-        // Releasing to a pool is not equivalent to ending the PG session.
-        // If unlocking is uncertain, destroy rather than reuse the connection.
-        if (rows[0]?.unlocked !== true) discard = true;
-      } catch {
-        discard = true;
-      }
-    } else {
-      // A failed lock query may have been interrupted after obtaining the lock.
-      discard = true;
-    }
-    client.release(discard);
+    const safe = error?.deliveryRejected === true;
+    const status = safe && attempts < maxAttempts ? 'queued' : 'failed';
+    const message = safe ? String(error.message).slice(0, 4000) :
+      'Delivery outcome uncertain; reconcile with provider before any retry.';
+    const updated = await db.query(
+      `UPDATE notifications SET status = $2, last_error = $3,
+        delivery_review_required = NOT $6::boolean,
+        delivery_claim_token = CASE WHEN $6 THEN NULL ELSE delivery_claim_token END,
+        delivery_claimed_at = CASE WHEN $6 THEN NULL ELSE delivery_claimed_at END
+        WHERE id = $1 AND location_id = $4 AND delivery_claim_token = $5
+        RETURNING id`,
+      [notificationId, status, message, notification.location_id, token, safe]
+    );
+    if (!updated.rows.length) throw new Error('Notification claim lost during failure finalization.');
+    return { status, notificationId, attempts, error: message };
   }
+  // DB finalization failure must not be misclassified as a provider rejection.
+  const updated = await db.query(
+    `UPDATE notifications SET status = 'sent', provider_message_id = $2,
+      sent_at = NOW(), last_error = NULL, delivery_claim_token = NULL,
+      delivery_claimed_at = NULL, delivery_review_required = FALSE
+      WHERE id = $1 AND location_id = $3 AND delivery_claim_token = $4 RETURNING id`,
+    [notificationId, result.providerMessageId, notification.location_id, token]
+  );
+  if (!updated.rows.length) throw new Error('Notification claim lost during success finalization.');
+  return { status: 'sent', notificationId, attempts, providerMessageId: result.providerMessageId };
 }
 
 async function processQueuedNotifications({
@@ -244,9 +201,18 @@ async function processQueuedNotifications({
 } = {}) {
   const limit = Math.min(Math.max(Number(batchSize) || 10, 1), 100);
 
+  // Never reclaim an expired claim: the provider may already have accepted it.
+  // Keep the token so a delayed original worker can safely finalize its result.
+  await db.query(
+    `UPDATE notifications SET status = 'failed', delivery_review_required = TRUE,
+      last_error = 'Delivery claim expired; reconcile with provider before any retry.'
+      WHERE status = 'queued' AND location_id = ${locationScope(1)}
+        AND delivery_claimed_at < NOW() - INTERVAL '15 minutes'`,
+    [null]
+  );
   const { rows } = await db.query(
     'SELECT id FROM notifications ' +
-    `WHERE status = 'queued' AND location_id = ${locationScope(2)} ` +
+    `WHERE status = 'queued' AND location_id = ${locationScope(2)} AND delivery_claim_token IS NULL AND NOT delivery_review_required ` +
     'ORDER BY created_at ASC, id ASC LIMIT $1',
     [limit, null]
   );

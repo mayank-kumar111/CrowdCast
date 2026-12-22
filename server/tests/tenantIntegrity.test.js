@@ -76,7 +76,7 @@ test('007 preserves legacy records and draft gate, enforces composite FKs and pr
       await client.query(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${table} TO ${role}`);
     }
     await client.query(`SET LOCAL ROLE ${role}`);
-    expect((await client.query('SELECT id FROM slots')).rows).toEqual([]);
+    for (const table of tables) expect((await client.query('SELECT id FROM ' + table)).rows).toEqual([]);
     await client.query("SELECT set_config('crowdcast.location_id',$1,true)",[A]);
     expect((await client.query('SELECT id FROM slots')).rows).toEqual([{id:101}]);
     expect((await client.query('SELECT id FROM visitors')).rows).toEqual([{id:11}]);
@@ -88,6 +88,15 @@ test('007 preserves legacy records and draft gate, enforces composite FKs and pr
     expect((await client.query('SELECT id FROM visitors')).rows).toEqual([{id:21}]);
     expect((await client.query('SELECT id FROM bookings')).rows).toEqual([{id:302}]);
     expect((await client.query('SELECT id FROM notifications')).rows).toEqual([]);
+    for (const table of tables) {
+      expect((await client.query('SELECT count(*)::int AS n FROM ' + table + ' WHERE location_id=$1',[A])).rows[0].n).toBe(0);
+      expect((await client.query('DELETE FROM ' + table + ' WHERE location_id=$1',[A])).rowCount).toBe(0);
+    }
+    await client.query("SELECT set_config('crowdcast.location_id',$1,true)",[A]);
+    for (const table of tables) {
+      expect((await client.query('SELECT count(*)::int AS n FROM ' + table + ' WHERE location_id=$1',[B])).rows[0].n).toBe(0);
+      expect((await client.query('DELETE FROM ' + table + ' WHERE location_id=$1',[B])).rowCount).toBe(0);
+    }
   } finally {
     await client.query('ROLLBACK');
     client.release();

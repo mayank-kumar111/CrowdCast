@@ -57,3 +57,39 @@ test('global legacy worker heartbeat is not exposed to foreign scope', async () 
   const other = await getNotificationWorkerHealth(db.pool, {locationId:B});
   expect(other).toMatchObject({status:'unknown',totalProcessed:0,processId:null});
 });
+
+test('expired claims are quarantined only in legacy scope, with no automatic or manual resend', async () => {
+  const adapter={query:(sql,params)=>client.query(sql,params),connect:async()=>({query:(sql,params)=>client.query(sql,params),release:()=>{}})};
+  await client.query(`UPDATE notifications SET status='queued', delivery_claim_token='cd2906d4-19b5-4efc-ae3d-76fce683db01',
+    delivery_claimed_at=NOW()-INTERVAL '20 minutes' WHERE id IN (401,402)`);
+  const sendFn=jest.fn();
+  expect(await processQueuedNotifications({db:adapter,sendFn})).toEqual([]);
+  expect(sendFn).not.toHaveBeenCalled();
+  const {rows}=await client.query('SELECT id,status,delivery_review_required FROM notifications WHERE id IN (401,402) ORDER BY id');
+  expect(rows).toEqual([{id:'401',status:'failed',delivery_review_required:true},{id:'402',status:'queued',delivery_review_required:false}]);
+  const {requeueFailedNotification}=require('../src/services/notificationService');
+  expect(await requeueFailedNotification(adapter,'401',A)).toEqual({reviewRequired:true});
+  expect(await requeueFailedNotification(adapter,'401',B)).toEqual({notFound:true});
+});
+
+test('late success can finalize a quarantined original claim without a second send', async () => {
+  const adapter={query:(sql,params)=>client.query(sql,params)};
+  await client.query("UPDATE notifications SET status='queued',delivery_claim_token=NULL,delivery_claimed_at=NULL,delivery_review_required=FALSE WHERE id=403");
+  let started;
+  const inFlight = new Promise(resolve=>{started=resolve;});
+  let finish;
+  const sendFn=jest.fn(()=>{started();return new Promise(resolve=>{finish=resolve;});});
+  const sending=processNotification('403',{db:adapter,sendFn});
+  await inFlight;
+  try {
+    await client.query("UPDATE notifications SET delivery_claimed_at=NOW()-INTERVAL '20 minutes' WHERE id=403");
+    expect(await processQueuedNotifications({db:adapter,sendFn})).toEqual([]);
+    expect(await processNotification('403',{db:adapter,sendFn})).toMatchObject({status:'skipped'});
+    expect(sendFn).toHaveBeenCalledTimes(1);
+  } finally {
+    finish({providerMessageId:'late-fixture'});
+    await sending;
+  }
+  expect((await client.query('SELECT status,delivery_claim_token,delivery_review_required FROM notifications WHERE id=403')).rows[0])
+    .toEqual({status:'sent',delivery_claim_token:null,delivery_review_required:false});
+});

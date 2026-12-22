@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-22; baseline main `2051cf9`, PR #48 merged. Confirm current
+As of 2026-12-22; baseline main `92a2727`, PR #49 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -33,10 +33,15 @@ Module 7D: [staged platform onboarding](MODULE7D_PLATFORM_ONBOARDING.md) adds
 platform dashboard, migration 008, verified candidates, audit, suspension and
 non-delivering staff invitation preview. PR #48 CI run 51018886648 passed (215 backend, 18 ML, 28 script tests, migrations 001–008 and replay).
 7D.2: [controlled test-instance provisioning](MODULE7D2_CONTROLLED_CLERK_OPERATIONS.md) adds migration 009, durable claims, admin/staff invitations, read-only reconciliation and pending revocation. Verify PR/CI before treating as merged.
-Next: approved staging rehearsal and 7E release gates; no live provider operations, operational binding or activation.
+PR #49 merged; preceding CI passed 230 backend tests / 41 suites, 18 ML,
+28 script tests, 9 migrations and replay; frontend build passed, 13 lint
+warnings and no errors.
+7E: [readiness report, durable outbox claims and isolation rehearsal](MODULE7E_ACTIVATION_READINESS.md).
+Next: scoped runtime transactions, least-privilege roles, venue-aware public
+booking/ML, approved two-organization staging rehearsal. No activation.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
-session-affine worker locks or durable claims, runtime scoped transactions
+durable claim cutover and historical reconciliation, runtime scoped transactions
 and non-owner roles, per-location ML, two-tenant end-to-end checks, backup
 and approved release. See [7C.4 security](MODULE7C4_TENANT_DATABASE_SECURITY.md).

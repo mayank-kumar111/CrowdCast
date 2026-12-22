@@ -30,3 +30,10 @@ test('concurrent delivery workers on separate PG sessions send one legacy notifi
   expect(sendFn).toHaveBeenCalledTimes(1);
   expect((await pool.query('SELECT status,attempts,notification_key FROM notifications WHERE id=$1',[id])).rows[0]).toEqual({status:'sent',attempts:1,notification_key:key});
 });
+
+test('migration 010 enforces paired claim state and review-only failed status', async () => {
+  await expect(pool.query('UPDATE notifications SET delivery_claim_token=$2 WHERE id=$1',[id,randomUUID()]))
+    .rejects.toMatchObject({code:'23514'});
+  await expect(pool.query('UPDATE notifications SET delivery_review_required=TRUE WHERE id=$1',[id]))
+    .rejects.toMatchObject({code:'23514'});
+});

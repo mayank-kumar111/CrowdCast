@@ -54,10 +54,11 @@ export default function PlatformDashboard() {
     const controller = new AbortController();
     Promise.all([
       api.summary(controller.signal),
+      api.readiness(controller.signal),
       api.locations({ page, limit: 15, ...(state ? { state } : {}) }, controller.signal),
       api.audit({ page: auditPage, limit: 10 }, controller.signal),
-    ]).then(([summary, locations, audit]) => {
-      if (!controller.signal.aborted) setResult({ key: viewKey, data: { summary: summary.data, rows: locations.data, pagination: locations.pagination,
+    ]).then(([summary, readiness, locations, audit]) => {
+      if (!controller.signal.aborted) setResult({ key: viewKey, data: { summary: summary.data, readiness: readiness.data, rows: locations.data, pagination: locations.pagination,
         events: audit.data, auditPagination: audit.pagination } });
     }).catch(err => {
       if (controller.signal.aborted) return;
@@ -151,6 +152,14 @@ export default function PlatformDashboard() {
         <button className="btn btn--secondary" disabled={disabled || !location.organization_candidate_id || Boolean(location.onboarding_suspended_at)}
           onClick={()=>act(signal=>api.preview(location.id,signal),'Staff invitation preview: org:member. Delivery is disabled; no invitation sent.')}>Preview staff invitation</button>
       </div>
+    </section>}
+    {data?.readiness && <section className="platform-panel">
+      <h2>Activation readiness</h2>
+      <Alert type="warning">Activation blocked. This report is read-only.</Alert>
+      <ul>{Object.entries(data.readiness.checks).map(([key, passed]) =>
+        <li key={key}>{passed ? 'Pass' : 'Check required'} — {key.replaceAll('_', ' ')}</li>)}</ul>
+      <h3>Release gates</h3>
+      <ul>{data.readiness.blockers.map(blocker => <li key={blocker}>{blocker}</li>)}</ul>
     </section>}
     {location && <ProviderOperationsPanel key={location.id} location={location} enabled={data.summary.provider_operations_enabled} busy={busy} act={act}/>}
     <section className="card platform-panel"><h2>Platform audit history</h2><div className="table-wrapper"><table className="data-table">

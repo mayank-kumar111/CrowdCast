@@ -5,6 +5,9 @@ const { body, query, param } = require('express-validator');
 const { requireClerkAuth } = require('../middleware/auth');
 const { requirePlatformAdmin } = require('../middleware/platformAuth');
 const controller = require('../controllers/platformLocationController');
+const { asyncHandler } = require('../utils/asyncHandler');
+const { getActivationReadiness } = require('../services/platformReadinessService');
+const db = require('../db/pool');
 
 const router = Router();
 
@@ -20,6 +23,10 @@ const pagination = () => [
   query('limit').optional().isString().bail().isInt({ min: 1, max: 100 }),
 ];
 router.get('/summary', controller.getSummary);
+router.get('/readiness', asyncHandler(async (_req, res) => {
+  const data = await getActivationReadiness(db);
+  res.json({ success: true, data });
+}));
 router.get('/audit', pagination(), controller.listAudit);
 router.get('/locations', [
   ...pagination(),

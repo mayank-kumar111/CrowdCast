@@ -230,13 +230,13 @@ export default function NotificationDashboard() {
               <MetricCard label="Total" value={stats?.total ?? '—'} helper="All notification records" />
               <MetricCard label="Queued" value={stats?.queued ?? '—'} helper="Waiting for delivery" />
               <MetricCard label="Sent" value={stats?.sent ?? '—'} helper="Provider accepted" />
-              <MetricCard label="Failed" value={stats?.failed ?? '—'} helper="Reached retry limit" />
+              <MetricCard label="Failed" value={stats?.failed ?? '—'} helper="Retry limit or delivery review" />
             </section>
 
             {failedNotifications.length ? (
               <section className="notification-warning">
                 <strong>{failedNotifications.length} failed notification(s) in the current view.</strong>
-                <span>Use Requeue to place a failed notification back in the delivery queue.</span>
+                <span>Requeue is available only when delivery is known to have failed.</span>
               </section>
             ) : null}
 
@@ -286,7 +286,7 @@ export default function NotificationDashboard() {
                           <td className="notification-table__provider">{notification.provider_message_id || '—'}</td>
                           <td className="notification-table__error">{notification.last_error || '—'}</td>
                           <td className="notification-table__action">
-                            {notification.status === 'failed' ? (
+                            {notification.delivery_review_required ? <span>Review required</span> : notification.status === 'failed' ? (
                               <button
                                 className="btn btn--secondary"
                                 type="button"

@@ -5,59 +5,34 @@ const {
   processQueuedNotifications,
 } = require('../src/services/notificationDeliveryService');
 
-function createFakeDb(notification, { unlockFails = false } = {}) {
+function createFakeDb(notification, { finalizeFails = false } = {}) {
   const state = { location_id: '9007199254740993', ...notification };
-
-  const client = {
-    async query(sql, params = []) {
-      const normalized = sql.replace(/\s+/g, ' ').trim().toUpperCase();
-
-      if (normalized.startsWith('SELECT PG_ADVISORY_UNLOCK')) {
-        if (unlockFails) throw new Error('Unlock failed');
-        return { rows: [{ unlocked: true }] };
-      }
-
-      if (normalized === 'BEGIN' || normalized === 'COMMIT' || normalized === 'ROLLBACK' || normalized.startsWith('SELECT PG_ADVISORY_')) {
-        return { rows: [] };
-      }
-
-      if (normalized.startsWith('SELECT ID, BOOKING_ID, EVENT_TYPE, RECIPIENT_EMAIL')) {
-        return { rows: state.status === 'queued' ? [{ ...state }] : [] };
-      }
-
-      if (normalized.startsWith('UPDATE NOTIFICATIONS SET ATTEMPTS')) {
-        state.attempts = params[1];
-        state.last_error = null;
-        return { rows: [] };
-      }
-
-      if (normalized.startsWith("UPDATE NOTIFICATIONS SET STATUS = 'SENT'")) {
-        state.status = 'sent';
-        state.provider_message_id = params[1];
-        state.sent_at = new Date();
-        state.last_error = null;
-        return { rows: [] };
-      }
-
-      if (normalized.startsWith('UPDATE NOTIFICATIONS SET STATUS = $2')) {
-        state.status = params[1];
-        state.last_error = params[2];
-        return { rows: [] };
-      }
-
-      throw new Error('Unexpected SQL in fake DB: ' + normalized);
-    },
-    release: jest.fn(),
-  };
-
-  return {
-    state,
-    client,
-    connect: jest.fn(async () => client),
-    query: jest.fn(async () => ({ rows: [{ id: state.id }] })),
-  };
+  const query = jest.fn(async (sql, params = []) => {
+    const normalized = sql.replace(/\s+/g, ' ').trim().toUpperCase();
+    if (normalized.startsWith('UPDATE NOTIFICATIONS SET DELIVERY_CLAIM_TOKEN')) {
+      if (state.status !== 'queued' || state.delivery_claim_token) return { rows: [] };
+      state.delivery_claim_token = params[1];
+      state.attempts++;
+      return { rows: [{ ...state }] };
+    }
+    if (normalized.startsWith("UPDATE NOTIFICATIONS SET STATUS = 'SENT'")) {
+      if (finalizeFails) throw new Error('Database unavailable');
+      expect(params[3]).toBe(state.delivery_claim_token);
+      state.status = 'sent'; state.provider_message_id = params[1];
+      state.delivery_claim_token = null;
+      return { rows: [{ id: state.id }] };
+    }
+    if (normalized.startsWith('UPDATE NOTIFICATIONS SET STATUS = $2')) {
+      expect(params[4]).toBe(state.delivery_claim_token);
+      state.status = params[1]; state.last_error = params[2];
+      state.delivery_review_required = !params[5];
+      if (params[5]) state.delivery_claim_token = null;
+      return { rows: [{id: state.id}] };
+    }
+    throw new Error('Unexpected SQL: ' + normalized);
+  });
+  return { state, query };
 }
-
 describe('Notification delivery service', () => {
   test('marks a notification as sent after successful delivery', async () => {
     const db = createFakeDb({
@@ -86,7 +61,7 @@ describe('Notification delivery service', () => {
       status: 'queued', attempts: 1, notification_key: '100:booking_confirmed:test',
     });
 
-    const sendFn = jest.fn().mockRejectedValue(new Error('Temporary provider failure'));
+    const sendFn = jest.fn().mockRejectedValue(Object.assign(new Error('Temporary provider failure'), {deliveryRejected:true}));
     const result = await processNotification(42, { db, sendFn, maxAttempts: 3 });
 
     expect(result).toMatchObject({
@@ -104,7 +79,7 @@ describe('Notification delivery service', () => {
       status: 'queued', attempts: 2, notification_key: '101:booking_confirmed:test',
     });
 
-    const sendFn = jest.fn().mockRejectedValue(new Error('Permanent provider failure'));
+    const sendFn = jest.fn().mockRejectedValue(Object.assign(new Error('Permanent provider failure'), {deliveryRejected:true}));
     const result = await processNotification(43, { db, sendFn, maxAttempts: 3 });
 
     expect(result).toMatchObject({
@@ -144,8 +119,11 @@ describe('Notification delivery service', () => {
 
     const processed = [];
     const db = {
-      query: jest.fn().mockResolvedValue({ rows: [{ id: 1 }, { id: 2 }] }),
-      connect: jest.fn(async () => dbById[processed.length + 1].connect()),
+      query: jest.fn(async (sql, params) => {
+        if (sql.startsWith('SELECT id')) return { rows: [{id:1},{id:2}] };
+        if (sql.includes('INTERVAL')) return { rows: [] };
+        return dbById[params[0]].query(sql, params);
+      }),
     };
 
     const sendFn = jest.fn(async (notification) => {
@@ -163,9 +141,20 @@ describe('Notification delivery service', () => {
     expect(sendFn).toHaveBeenCalledTimes(2);
   });
 });
-test('discards pooled connection if the advisory lock cannot be released', async () => {
-  const db = createFakeDb({ id: 45, status: 'queued', attempts: 0 }, { unlockFails: true });
-  const result = await processNotification(45, { db, sendFn: async () => ({ providerMessageId: 'fake-id' }) });
-  expect(result.status).toBe('sent');
-  expect(db.client.release).toHaveBeenCalledWith(true);
+test('database failure after provider success keeps claim and prevents duplicate send', async () => {
+  const db = createFakeDb({ id: 45, status: 'queued', attempts: 0 }, { finalizeFails: true });
+  const sendFn = jest.fn().mockResolvedValue({providerMessageId:'fixture-id'});
+  await expect(processNotification(45, {db,sendFn})).rejects.toThrow('Database unavailable');
+  expect(await processNotification(45, {db,sendFn})).toMatchObject({status:'skipped'});
+  expect(sendFn).toHaveBeenCalledTimes(1);
+});
+
+test('ambiguous failure is quarantined without leaking provider error', async () => {
+  const db = createFakeDb({ id: 46, status: 'queued', attempts: 0 });
+  const sendFn = jest.fn().mockRejectedValue(new Error('sensitive upstream response'));
+  expect(await processNotification(46, {db,sendFn})).toMatchObject({status:'failed'});
+  expect(db.state.delivery_review_required).toBe(true);
+  expect(db.state.last_error).not.toContain('sensitive');
+  expect(await processNotification(46, {db,sendFn})).toMatchObject({status:'skipped'});
+  expect(sendFn).toHaveBeenCalledTimes(1);
 });
