@@ -1,7 +1,7 @@
 'use strict';
 
 const { Router } = require('express');
-const { body, query } = require('express-validator');
+const { body, query, param } = require('express-validator');
 const { requireClerkAuth } = require('../middleware/auth');
 const { requirePlatformAdmin } = require('../middleware/platformAuth');
 const controller = require('../controllers/platformLocationController');
@@ -15,9 +15,15 @@ router.use((req, res, next) => {
 router.use(requireClerkAuth, requirePlatformAdmin);
 
 router.get('/me', controller.getPlatformIdentity);
-router.get('/locations', [
+const pagination = () => [
   query('page').optional().isString().bail().isInt({ min: 1, max: 100000 }),
   query('limit').optional().isString().bail().isInt({ min: 1, max: 100 }),
+];
+router.get('/summary', controller.getSummary);
+router.get('/audit', pagination(), controller.listAudit);
+router.get('/locations', [
+  ...pagination(),
+  query('state').optional().isString().bail().isIn(['legacy', 'draft', 'verified', 'suspended']),
 ], controller.listLocations);
 
 router.post('/locations', [
@@ -36,5 +42,21 @@ router.post('/locations', [
   body('countryCode').isString().bail().matches(/^[A-Z]{2}$/)
     .withMessage('Use a two-letter uppercase country code.'),
 ], controller.createLocation);
+
+const locationId = () => param('id').isString().bail()
+  .matches(/^[1-9][0-9]{0,18}$/).bail().custom(value => BigInt(value) <= 9223372036854775807n);
+const exactBody = allowed => body().custom(value => {
+  // An absent body is valid only for no-input actions.
+  if (value === undefined) return allowed.length === 0;
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    && Object.keys(value).length === allowed.length && Object.keys(value).every(key => allowed.includes(key));
+});
+router.post('/locations/:id/organization', [
+  locationId(), exactBody(['organizationId']),
+  body('organizationId').isString().bail().matches(/^org_[A-Za-z0-9_-]{1,251}$/),
+], controller.verifyOrganization);
+router.post('/locations/:id/suspend', [locationId(), exactBody([])], controller.suspend);
+router.post('/locations/:id/resume', [locationId(), exactBody([])], controller.resume);
+router.post('/locations/:id/invitation-preview', [locationId(), exactBody([])], controller.previewStaffInvitation);
 
 module.exports = router;

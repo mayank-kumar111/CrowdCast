@@ -372,3 +372,7 @@ For faster local iteration, use `node scripts/test-changed.mjs` (dry-run),
 `node scripts/code-index.mjs --counts` and `node scripts/project-health.mjs`.
 See the [AI task template](./docs/AI_TASK_TEMPLATE.md) and the local testing
 guide for targeted execution, optional Git hooks and CI usage.
+
+[Module 7D platform onboarding](./docs/MODULE7D_PLATFORM_ONBOARDING.md): dedicated
+platform-admin dashboard, draft venue registry, verified organization candidates
+and audit history; no operational activation or real invitations.

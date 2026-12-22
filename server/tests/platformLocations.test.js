@@ -28,6 +28,7 @@ beforeEach(() => {
 });
 afterAll(async () => {
   try {
+    await pool.query('DELETE FROM platform_audit_events WHERE actor_clerk_user_id = $1', [adminId]);
     await pool.query('DELETE FROM locations WHERE created_by_clerk_user_id = $1', [adminId]);
     await pool.query('DELETE FROM platform_admins WHERE clerk_user_id = $1', [adminId]);
   } finally {

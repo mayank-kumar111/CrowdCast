@@ -1,8 +1,11 @@
+import { useLocation } from 'react-router-dom';
 import { SignIn } from '@clerk/react';
 
 const CLERK_ENABLED = Boolean(import.meta.env.VITE_CLERK_PUBLISHABLE_KEY);
 
 export default function Login() {
+  const location = useLocation();
+  const destination = location.state?.from === '/platform' ? '/platform' : '/staff/dashboard';
   return (
     <main className="page-main">
       <div
@@ -23,8 +26,8 @@ export default function Login() {
                   <h1 className="page-title">Loading staff sign-in…</h1>
                 </section>
               }
-              fallbackRedirectUrl="/staff/dashboard"
-              signUpFallbackRedirectUrl="/staff/dashboard"
+              fallbackRedirectUrl={destination}
+              signUpFallbackRedirectUrl={destination}
             />
           </div>
         ) : (
