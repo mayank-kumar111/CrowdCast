@@ -52,6 +52,8 @@ export const slotsApi = {
 };
 
 export const predictionApi = {
+  captureSnapshot: (slotId) => api.post(`/predictions/slots/${slotId}/snapshot`),
+  getAccuracy: (from, to) => api.get('/predictions/accuracy', { params: { from, to } }),
   getSlotPrediction: (slotId) => api.get(`/predictions/slots/${slotId}`),
   getPeakPeriods: (date, limit = 5) => api.get('/predictions/peak-periods', {
     params: { ...(date ? { date } : {}), limit },
@@ -86,6 +88,7 @@ export const ticketsApi = {
 };
 
 export const visitEventsApi = {
+  verifyTicket: (data) => api.post('/visit-events/verify-ticket', data),
   record: (data) => api.post('/visit-events', data),
   getBookingEvents: (ref) => api.get(`/visit-events/${ref}`),
   getLiveCrowd: (date) => api.get('/visit-events/crowd', { params: date ? { date } : {} }),

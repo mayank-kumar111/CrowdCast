@@ -113,7 +113,7 @@ test('readiness is platform-only, non-cacheable, read-only and always blocks act
     tables_present:true,policies_present:true,legacy_write_gates_present:true,
     rls_disabled:true,durable_claim_columns_present:true,no_nonlegacy_bindings:true
   }});
-  expect(res.body.data.tables).toHaveLength(6);
+  expect(res.body.data.tables).toHaveLength(7);
   expect(res.body.data.blockers.length).toBeGreaterThan(0);
   expect(JSON.stringify(res.body)).not.toContain('clerk_organization_id');
 });

@@ -24,4 +24,11 @@ router.get(
   controller.getSlotPrediction
 );
 
+router.post('/slots/:slotId/snapshot', requireStaffAccess,
+  [param('slotId').isInt({ min: 1, max: 2147483647 })], controller.captureSnapshot);
+router.get('/accuracy', requireStaffAccess, [
+  query('from').isDate({ format: 'YYYY-MM-DD', strictMode: true }),
+  query('to').isDate({ format: 'YYYY-MM-DD', strictMode: true }),
+], controller.getAccuracy);
+
 module.exports = router;

@@ -1,6 +1,6 @@
 'use strict';
 
-const TABLES = ['slots', 'visitors', 'school_groups', 'bookings', 'visit_events', 'notifications'];
+const TABLES = ['slots', 'visitors', 'school_groups', 'bookings', 'visit_events', 'notifications', 'forecast_snapshots'];
 
 // Read-only catalog evidence. Do not attempt to switch roles, enable RLS,
 // change mappings, call providers or infer a release approval.
@@ -48,7 +48,7 @@ async function getActivationReadiness(db) {
     tables: rows,
     blockers: [
       'Verify API, worker and ML use separate least-privilege logins and scoped transactions before enabling RLS.',
-      'Validate venue-specific ML models and public booking/management links.',
+      'Validate venue-specific ML models, QR verification, booking/management links and observed forecast accuracy.',
       'Rehearse two verified organizations, backup/restore and worker cutover in disposable staging.',
       'Obtain explicit activation approval; this report cannot activate a venue.',
     ],

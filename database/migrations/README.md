@@ -63,3 +63,7 @@ See [Module 7E cutover](../../docs/MODULE7E_ACTIVATION_READINESS.md).
 Migration 011 adds the public booking discovery gate, defaults new venues to
 disabled, and backfills only Science Express. Existing draft and operational
 constraints remain in force; no RLS or activation change.
+
+Migration 012 introduces first pre-visit forecast snapshots, with legacy-only
+write constraint and prepared (disabled) location policy. No historical
+backfill; slot identity and forecast inputs are frozen at capture.

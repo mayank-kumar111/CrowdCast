@@ -42,3 +42,6 @@ GRANT INSERT (slug, name, city, country_code, created_by_clerk_user_id),
 GRANT INSERT ON public.platform_audit_events TO crowdcast_platform_runtime;
 GRANT INSERT, UPDATE ON public.platform_provider_operations TO crowdcast_platform_runtime;
 GRANT USAGE ON SEQUENCE public.locations_id_seq, public.platform_audit_events_id_seq TO crowdcast_platform_runtime;
+
+-- Module 7E.4: capture/read only; no mutation of historical forecasts.
+GRANT SELECT, INSERT ON public.forecast_snapshots TO crowdcast_api_runtime;

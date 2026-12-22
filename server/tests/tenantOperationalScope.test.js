@@ -7,6 +7,7 @@ jest.mock('@clerk/express', () => ({
 jest.mock('../src/services/mlPredictionService', () => ({
   requestPrediction: jest.fn().mockResolvedValue({
     predicted_visitors: 2, predicted_occupancy_percent: 10, crowd_level: 'Available',
+    forecast_source: 'random_forest', training_rows: 40, evaluation_status: 'random_forest_beats_baseline',
   }),
   requestPeakPeriods: jest.fn().mockResolvedValue({ available: false, peak_periods: [] }),
 }));
@@ -52,11 +53,14 @@ beforeAll(async () => {
     await client.query(`CREATE TEMP TABLE ${name} (LIKE public.${name} INCLUDING DEFAULTS)`);
     await client.query(`ALTER TABLE ${name} ADD PRIMARY KEY (id)`);
   }
+  await client.query('CREATE TEMP TABLE forecast_snapshots (LIKE public.forecast_snapshots INCLUDING ALL)');
+  await client.query('ALTER TABLE forecast_snapshots DROP CONSTRAINT forecast_snapshots_legacy_location_only');
   await client.query('CREATE TEMP SEQUENCE fixture_event_ids START WITH 1000');
   await client.query("ALTER TABLE visit_events ALTER COLUMN id SET DEFAULT nextval('fixture_event_ids')");
   await client.query("INSERT INTO locations(id,slug,name,status,clerk_organization_id) VALUES ($1,'science-express','Legacy','legacy','org_a'),($2,'other-venue','Foreign','draft',NULL)", [A,B]);
   await client.query("INSERT INTO slots(id,date,start_time,end_time,capacity,booked_count,location_id) VALUES (101,$3,'10:00','11:00',20,2,$1),(201,$3,'10:00','11:00',100,70,$2),(102,$3,'11:00','12:00',20,3,$1)", [A,B,DATE]);
   await client.query("INSERT INTO bookings(id,booking_ref,booking_type,slot_id,visitor_count,location_id) VALUES (301,'LOCAL-A','individual',101,2,$1),(302,'FOREIGN-B','individual',201,70,$2),(303,'LOCAL-SCAN','individual',102,3,$1),(304,'BAD-SLOT','individual',101,90,$2)", [A,B]);
+  await client.query("UPDATE bookings SET confirmation_code = CASE id WHEN 301 THEN 'CODEAA01' WHEN 302 THEN 'CODEBB01' WHEN 303 THEN 'CODEAA02' ELSE 'BADCODE1' END");
   // Mismatched event/booking location intentionally exists only in these temp tables.
   await client.query("INSERT INTO visit_events(id,booking_id,event_type,visitor_count,location_id,scanned_at) VALUES (401,301,'entry',2,$1,NOW()),(402,302,'entry',70,$2,NOW()),(403,301,'exit',99,$2,NOW()+INTERVAL '1 second'),(404,304,'entry',90,$2,NOW())", [A,B]);
   // Analytics/dashboard fan out queries in production. Serialize on this one
@@ -175,4 +179,65 @@ test('simulated second tenant receives only its own scans and analytics, never l
     mockRehearsal = false;
   }
   expect((await request(app).get('/api/dashboard/summary?date='+DATE)).status).toBe(403);
+});
+
+test('staff QR lookup verifies tenant and venue before showing any ticket data; write rechecks code', async () => {
+  const verify = (code, slug) => request(app).post('/api/visit-events/verify-ticket')
+    .set('X-Location-Id', B).send({ confirmation_code: code, ...(slug && { venue_slug: slug }) });
+  expect((await verify('CODEBB01')).status).toBe(404);
+  expect((await verify('CODEAA01','other-venue')).status).toBe(404);
+  const own = await verify('CODEAA01','science-express');
+  expect(own.status).toBe(200);
+  expect(own.body.data).toMatchObject({ booking_ref: 'LOCAL-A', visitor_count: 2 });
+  expect(own.body.data).not.toHaveProperty('confirmation_code');
+  expect((await request(app).post('/api/visit-events').send({
+    booking_ref: 'LOCAL-A', confirmation_code: 'CODEBB01', event_type: 'exit'
+  })).status).toBe(404);
+  mockRehearsal = true;
+  try {
+    getAuth.mockReturnValue(identity('org_b'));
+    expect((await verify('CODEAA01')).status).toBe(404);
+    expect((await verify('CODEBB01','other-venue')).status).toBe(200);
+  } finally { mockRehearsal = false; }
+});
+
+test('first snapshot is idempotent, scope-bound and a foreign fixture cannot capture', async () => {
+  await client.query("INSERT INTO slots(id,date,start_time,end_time,capacity,booked_count,location_id) VALUES (103,$2,'12:00','13:00',20,2,$1)",[A,DATE]);
+  await client.query("INSERT INTO bookings(id,booking_ref,booking_type,slot_id,visitor_count,location_id) VALUES (305,'SNAP-A','individual',103,2,$1)",[A]);
+  expect((await request(app).post('/api/predictions/slots/101/snapshot')).status).toBe(409);
+  ml.requestPrediction.mockClear();
+  const capture = () => request(app).post('/api/predictions/slots/103/snapshot').set('X-Location-Id', B);
+  const first = await capture();
+  expect(first.status).toBe(200);
+  expect(first.body.data).toMatchObject({ location_id: A, slot_id: 103, predicted_visitors: '2.00' });
+  const again = await capture();
+  expect(again.body.data).toEqual(first.body.data);
+  expect(ml.requestPrediction).toHaveBeenCalledTimes(1);
+  expect((await request(app).post('/api/predictions/slots/201/snapshot')).status).toBe(404);
+  mockRehearsal = true;
+  try {
+    getAuth.mockReturnValue(identity('org_b'));
+    expect((await capture()).status).toBe(404);
+  } finally { mockRehearsal = false; }
+});
+
+test('accuracy excludes unobserved, future and foreign rows and deduplicates entry scans', async () => {
+  await client.query(`INSERT INTO slots(id,date,start_time,end_time,capacity,location_id)
+    VALUES (501,'2020-01-01','10:00','11:00',100,$1),(502,'2020-01-01','11:00','12:00',100,$1),
+    (601,'2020-01-01','10:00','11:00',100,$2),(503,'2020-01-01','12:00','13:00',100,$1)`,[A,B]);
+  await client.query(`INSERT INTO forecast_snapshots(location_id,slot_id,captured_at,slot_date,start_time,end_time,capacity,booking_count,booked_visitors,predicted_visitors,training_rows,evaluation_status)
+    VALUES ($1,501,'2019-12-31T10:00Z','2020-01-01','10:00','11:00',100,1,8,3,40,'ready'),
+    ($1,502,'2019-12-31T10:00Z','2020-01-01','11:00','12:00',100,0,0,5,40,'ready'),
+    ($2,601,'2019-12-31T10:00Z','2020-01-01','10:00','11:00',100,1,90,90,40,'ready')`,[A,B]);
+  await client.query(`INSERT INTO bookings(id,booking_ref,booking_type,slot_id,visitor_count,location_id)
+    VALUES (701,'HISTORY-A','individual',501,4,$1),(702,'HISTORY-B','individual',601,99,$2)`,[A,B]);
+  await client.query(`INSERT INTO visit_events(id,booking_id,event_type,visitor_count,location_id,scanned_at)
+    VALUES (801,701,'entry',4,$1,'2020-01-01T10:00Z'),(802,701,'entry',4,$1,'2020-01-01T10:01Z'),
+    (803,701,'entry',99,$2,'2020-01-01T10:02Z'),(804,702,'entry',99,$2,'2020-01-01T10:00Z')`,[A,B]);
+  const result = await request(app).get('/api/predictions/accuracy?from=2020-01-01&to=2020-01-01&locationId='+B);
+  expect(result.status).toBe(200);
+  expect(result.body.data).toMatchObject({ completed_snapshots: 2, observed_slots: 1, unobserved_slots: 1,
+    model_mae: 1, model_rmse: 1, baseline_mae: 4, model_beats_baseline: true });
+  expect((await request(app).post('/api/predictions/slots/503/snapshot')).status).toBe(409);
+  expect((await request(app).get('/api/predictions/accuracy?from=2020-01-02&to=2020-01-01')).status).toBe(422);
 });

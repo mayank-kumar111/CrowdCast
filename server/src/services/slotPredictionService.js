@@ -9,7 +9,7 @@ const { requestPrediction, requestPeakPeriods } = require('./mlPredictionService
  * Only non-cancelled bookings are included because cancelled reservations
  * should not contribute to future visitor-flow demand.
  */
-async function getSlotPrediction(slotId, locationId = null) {
+async function getSlotPrediction(slotId, locationId = null, { includeLocation = false } = {}) {
   const { rows } = await tenantQuery(locationId,
     `SELECT
        s.id,
@@ -51,6 +51,7 @@ async function getSlotPrediction(slotId, locationId = null) {
   const prediction = await requestPrediction({ ...features, location_id: slot.location_id });
 
   return {
+    ...(includeLocation && { location_id: slot.location_id }),
     slot_id: Number(slot.id),
     date: slot.date,
     start_time: slot.start_time,

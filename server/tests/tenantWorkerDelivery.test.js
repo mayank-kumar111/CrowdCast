@@ -37,6 +37,9 @@ test('worker does not select, attempt or send foreign rows; legacy retry key is 
   const foreign=await processNotification('402',{db:adapter,sendFn});
   expect(foreign).toMatchObject({status:'skipped'});
   expect(sendFn).not.toHaveBeenCalled();
+  expect(await processNotification('402',{db:adapter,sendFn,locationId:B})).toMatchObject({status:'skipped'});
+  expect(await processQueuedNotifications({db:adapter,sendFn,locationId:B})).toEqual([]);
+  expect(sendFn).not.toHaveBeenCalled();
   const results=await processQueuedNotifications({db:adapter,sendFn,batchSize:10});
   expect(results.map(r=>r.notificationId)).toEqual(['401','403']);
   expect(sendFn.mock.calls.map(([n])=>[n.location_id,n.notification_key])).toEqual([[A,'key-a'],[A,'key-c']]);

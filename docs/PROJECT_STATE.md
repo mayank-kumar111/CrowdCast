@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-22; baseline main `5fe8bc9`, PR #52 merged. Confirm current
+As of 2026-12-22; baseline main `9103830`, PR #53 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -50,8 +50,16 @@ Role template is review-only. PR #51 CI passed: 242 backend tests / 42 suites,
 Tenant-labeled training, identity-bound artifacts, scoped internal requests and
 unvalidated forecast labels. Targeted local checks: 17 backend tests passed;
 23 ML tests passed, 3 disposable PostgreSQL checks skipped; frontend lint/build
-passed. Full regression and PR CI remain required. Draft inference remains blocked; next: isolated
-runtime delivery/scanning and end-to-end staging verification.
+passed. User-confirmed Windows Python 3.13.5/PostgreSQL 16.16 regression
+on 2026-12-22: 26/26 ML tests passed, including all 3 PostgreSQL tests; synthetic
+MAE 0.05 vs baseline 21.25, not production accuracy. PR #53 merged.
+Draft inference remains blocked.
+
+7E.4: [runtime rehearsal and prospective evaluation](MODULE7E4_RUNTIME_REHEARSAL.md);
+migration 012 prepares scoped first-forecast snapshots, staff QR verification
+and pinned worker batches. Targeted local: 33 backend tests / 5 suites passed;
+frontend lint 9 warnings, no errors; build passed. Disposable PostgreSQL
+integration and migration replay pending CI; no activation.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:

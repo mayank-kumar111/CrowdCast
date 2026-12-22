@@ -10,7 +10,7 @@ const { operationalScope } = require('../src/db/locationScope');
 const { getSlotById, listSlots } = require('../src/services/slotService');
 const { registerVisitor } = require('../src/services/registrationService');
 const { getBookingByRef } = require('../src/services/bookingService');
-const { recordEvent } = require('../src/services/visitEventService');
+const { recordEvent, verifyTicket } = require('../src/services/visitEventService');
 const { getDashboardSummary } = require('../src/services/dashboardService');
 const { getAnalyticsSummary } = require('../src/services/analyticsService');
 const { listNotifications } = require('../src/services/notificationService');
@@ -88,10 +88,16 @@ test('real service transactions operate under forced RLS as a non-owner with no 
     expect(bookingB.location_id).toBe(B);
     expect(await getBookingByRef(bookingB.booking_ref,A)).toBeNull();
     await expect(recordEvent({booking_ref:bookingA.booking_ref,event_type:'entry'},B)).rejects.toMatchObject({statusCode:404});
-    await recordEvent({booking_ref:bookingA.booking_ref,event_type:'entry'},A);
-    await recordEvent({booking_ref:bookingB.booking_ref,event_type:'entry'},B);
+    await expect(verifyTicket({confirmation_code:bookingB.confirmation_code},A)).rejects.toMatchObject({statusCode:404});
+    expect((await verifyTicket({confirmation_code:bookingA.confirmation_code},A)).booking_ref).toBe(bookingA.booking_ref);
+    expect((await verifyTicket({confirmation_code:bookingB.confirmation_code},B)).booking_ref).toBe(bookingB.booking_ref);
+    await recordEvent({booking_ref:bookingA.booking_ref,confirmation_code:bookingA.confirmation_code,event_type:'entry'},A);
+    await recordEvent({booking_ref:bookingB.booking_ref,confirmation_code:bookingB.confirmation_code,event_type:'entry'},B);
     expect((await getDashboardSummary(DATE,A)).metrics.current_crowd).toBe(2);
     expect((await getAnalyticsSummary(DATE,DATE,B)).summary.actual_visitors).toBe(3);
+    await recordEvent({booking_ref:bookingA.booking_ref,confirmation_code:bookingA.confirmation_code,event_type:'exit'},A);
+    expect((await getDashboardSummary(DATE,A)).metrics.current_crowd).toBe(0);
+    expect((await getDashboardSummary(DATE,B)).metrics.current_crowd).toBe(3);
     expect((await listNotifications(db,{locationId:B})).notifications.map(n=>n.id)).toEqual(['402']);
     const sendFn=jest.fn(async()=>{
       // Provider call must be outside the database transaction.
