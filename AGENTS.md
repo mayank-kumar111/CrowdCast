@@ -38,12 +38,14 @@ a dated handoff, not a live GitHub or deployment status.
 1. Identify the smallest relevant set of files and preserve existing behavior.
 2. Implement a bounded change, with tests for errors, authorization and
    concurrency where applicable. Avoid new dependencies unless justified.
-3. Run targeted checks during development. For DB tests use only the isolated
+3. Use `node scripts/test-changed.mjs` (dry run) then `--run` for targeted checks during development. For DB tests use only the isolated
    runner or an explicitly disposable test database; never reuse app .env.
 4. Before a PR, use the local testing guide's full runner and verify CI on the
    actual PR head. Report exact pass/fail counts, skipped checks and blockers.
 5. Update the project state with dated evidence and next step; link detailed
    documentation rather than copying it. Share a concise summary and PR link.
+
+Use `code-index.mjs --counts` and `project-health.mjs` under scripts/ for compact navigation and historical local status. See [AI task template](docs/AI_TASK_TEMPLATE.md) and [workflow ADR](docs/adr/0001-safe-local-first-ci.md).
 
 Use existing test reports and CI evidence instead of repeating successful checks
 on unchanged code. Docs-only changes need appropriate targeted validation;

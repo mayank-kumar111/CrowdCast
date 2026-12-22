@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, lstatSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -65,7 +65,15 @@ export function summarizeStep(name, output) {
   return '';
 }
 
-async function main() {
+export async function runChecks(suites = ['backend', 'ml', 'frontend', 'scripts']) {
+  if (!Array.isArray(suites) || !suites.length || suites.some(x => !['backend', 'ml', 'frontend', 'scripts'].includes(x))) {
+    throw new Error('Invalid suite selection');
+  }
+  const full = ['backend', 'ml', 'frontend', 'scripts'].every(suite => suites.includes(suite));
+  const needsDb = suites.includes('backend') || suites.includes('ml');
+  const dependencyFolders = [...(needsDb ? ['server'] : []), ...(suites.includes('frontend') ? ['client'] : [])];
+  const unavailableDb = 'postgresql://unused@127.0.0.1:1/unused';
+
   const id = randomUUID().replaceAll('-', '');
   const rows = [];
   const reportDir = path.join(root, '.local-test-results', id);
@@ -89,40 +97,46 @@ async function main() {
     return result.replace(/postgres(?:ql)?:\/\/[^\s"'<>]+/gi, '[redacted database URL]');
   };
   try {
-    const url = validateLocalUrl(process.env.CROWDCAST_LOCAL_POSTGRES_URL);
-    if (process.env.CROWDCAST_LOCAL_TEST_CLUSTER !== '1') throw new Error('Confirm this is a dedicated local test cluster with CROWDCAST_LOCAL_TEST_CLUSTER=1. Never use a tunnel or production proxy.');
-    secrets = [url.href, url.password, decodeURIComponent(url.password)];
-    // Prefer explicit config, not ambient libpq/pg settings.
-    for (const key of Object.keys(process.env)) if (/^PG/i.test(key)) delete process.env[key];
-    for (const folder of ['server', 'client']) {
+    let url;
+    if (needsDb) {
+      url = validateLocalUrl(process.env.CROWDCAST_LOCAL_POSTGRES_URL);
+      if (process.env.CROWDCAST_LOCAL_TEST_CLUSTER !== '1') throw new Error('Confirm this is a dedicated local test cluster with CROWDCAST_LOCAL_TEST_CLUSTER=1. Never use a tunnel or production proxy.');
+      secrets = [url.href, url.password, decodeURIComponent(url.password)];
+      // Prefer explicit config, not ambient libpq/pg settings.
+      for (const key of Object.keys(process.env)) if (/^PG/i.test(key)) delete process.env[key];
+    }
+    for (const folder of dependencyFolders) {
       if (!existsSync(path.join(root, folder, 'node_modules'))) throw new Error('Install server and client dependencies with npm ci first.');
     }
     mkdirSync(reportDir, { recursive: true });
     work = mkdtempSync(path.join(tmpdir(), 'crowdcast-localtest-'));
     for (const folder of ['server', 'client', 'ml', 'database', 'scripts']) {
+      if (!existsSync(path.join(root, folder)) && suites.length === 1 && suites[0] === 'scripts' && folder !== 'scripts') continue;
       cpSync(path.join(root, folder), path.join(work, folder), { recursive: true, filter: shouldCopy });
     }
-    for (const folder of ['server', 'client']) {
+    for (const folder of dependencyFolders) {
       symlinkSync(path.join(root, folder, 'node_modules'), path.join(work, folder, 'node_modules'), windows ? 'junction' : 'dir');
     }
-    const require = createRequire(path.join(root, 'server', 'package.json'));
-    const { Client } = require('pg');
-    admin = new Client({ connectionString: url.href, ssl: false, connectionTimeoutMillis: 5000,
-      password: decodeURIComponent(url.password), application_name: 'crowdcast-local-tests' });
-    await admin.connect();
-    const { rows: [server] } = await admin.query("SELECT current_database() AS db, host(inet_server_addr()) AS address, current_setting('server_version_num')::int AS version");
-    if (server.db !== 'postgres' || !['127.0.0.1', '::1'].includes(server.address) || server.version < 150000) throw new Error('Expected a local PostgreSQL 15+ server (16 recommended).');
-    const dbUrls = {};
-    for (const kind of ['backend', 'ml']) {
-      const name = databaseName(id, kind);
-      await admin.query('CREATE DATABASE "' + name + '" TEMPLATE template0');
-      created.push(name);
-      const dbUrl = new URL(url);
-      dbUrl.pathname = '/' + name;
-      dbUrls[kind] = dbUrl.href;
-      secrets.push(dbUrl.href);
+    const dbUrls = { backend: unavailableDb, ml: unavailableDb };
+    if (needsDb) {
+      const require = createRequire(path.join(root, 'server', 'package.json'));
+      const { Client } = require('pg');
+      admin = new Client({ connectionString: url.href, ssl: false, connectionTimeoutMillis: 5000,
+        password: decodeURIComponent(url.password), application_name: 'crowdcast-local-tests' });
+      await admin.connect();
+      const { rows: [server] } = await admin.query("SELECT current_database() AS db, host(inet_server_addr()) AS address, current_setting('server_version_num')::int AS version");
+      if (server.db !== 'postgres' || !['127.0.0.1', '::1'].includes(server.address) || server.version < 150000) throw new Error('Expected a local PostgreSQL 15+ server (16 recommended).');
+      for (const kind of ['backend', 'ml'].filter(kind => suites.includes(kind))) {
+        const name = databaseName(id, kind);
+        await admin.query('CREATE DATABASE "' + name + '" TEMPLATE template0');
+        created.push(name);
+        const dbUrl = new URL(url);
+        dbUrl.pathname = '/' + name;
+        dbUrls[kind] = dbUrl.href;
+        secrets.push(dbUrl.href);
+      }
+      record('Disposable databases', true, created.length === 2 ? 'Two fresh local databases' : 'One fresh local database');
     }
-    record('Disposable databases', true, 'Two fresh local databases');
     const run = (name, cwd, executable, args, databaseUrl) => {
       if (interrupted) throw new Error('Interrupted before next step.');
       const env = childEnvironment(process.env, databaseUrl);
@@ -143,16 +157,24 @@ async function main() {
       record(name, ok, detail);
       return ok;
     };
-    if (run('Migrations', 'server', 'npm', ['run','migrate'], dbUrls.backend)) {
-      if (run('Migration replay', 'server', 'npm', ['run','migrate'], dbUrls.backend)) run('Backend tests', 'server', 'npm', ['test'], dbUrls.backend);
-      else rows.push({name:'Backend tests', status:'SKIP', detail:'Migration replay failed'});
-    } else {
-      rows.push({name:'Migration replay',status:'SKIP',detail:'Migration failed'}, {name:'Backend tests',status:'SKIP',detail:'Migration failed'});
+    if (suites.includes('backend')) {
+      if (run('Migrations', 'server', 'npm', ['run','migrate'], dbUrls.backend)) {
+        if (run('Migration replay', 'server', 'npm', ['run','migrate'], dbUrls.backend)) run('Backend tests', 'server', 'npm', ['test'], dbUrls.backend);
+        else rows.push({name:'Backend tests', status:'SKIP', detail:'Migration replay failed'});
+      } else {
+        rows.push({name:'Migration replay',status:'SKIP',detail:'Migration failed'}, {name:'Backend tests',status:'SKIP',detail:'Migration failed'});
+      }
     }
-    run('ML tests', '.', process.env.CROWDCAST_TEST_PYTHON || (windows ? 'python' : 'python3'), ['-m','unittest','discover','-s','ml/tests','-p','test_*.py','-v'], dbUrls.ml);
-    run('Frontend lint', 'client', 'npm', ['run','lint'], dbUrls.backend);
-    run('Frontend build', 'client', 'npm', ['run','build'], dbUrls.backend);
-    run('Script tests', '.', process.execPath, ['--test','scripts/tests/render-deployment-smoke-test.test.mjs','scripts/tests/booking-capacity-load-test.test.mjs','scripts/tests/local-test-runner.test.mjs','scripts/tests/project-context.test.mjs'], dbUrls.backend);
+    if (suites.includes('ml')) run('ML tests', '.', process.env.CROWDCAST_TEST_PYTHON || (windows ? 'python' : 'python3'), ['-m','unittest','discover','-s','ml/tests','-p','test_*.py','-v'], dbUrls.ml);
+    if (suites.includes('frontend')) {
+      run('Frontend lint', 'client', 'npm', ['run','lint'], dbUrls.backend);
+      run('Frontend build', 'client', 'npm', ['run','build'], dbUrls.backend);
+    }
+    if (suites.includes('scripts')) {
+      const tests = readdirSync(path.join(work, 'scripts', 'tests')).filter(name => name.endsWith('.test.mjs')).sort();
+      if (!tests.length) throw new Error('No script tests found');
+      run('Script tests', '.', process.execPath, ['--test', ...tests.map(name => 'scripts/tests/' + name)], unavailableDb);
+    }
   } catch (err) {
     // Connection/child error messages can contain credentials; do not print them.
     record('Runner', false, err.message?.startsWith('Only numeric') || err.message?.startsWith('Set CROWDCAST') ||
@@ -170,7 +192,7 @@ async function main() {
     }
     if (interrupted) record('Interrupted', false);
     if (existsSync(reportDir)) {
-      const report = '# CrowdCast local test report\n\n' + new Date().toISOString() + '\n\n' +
+      const report = '# CrowdCast local test report\n\n' + new Date().toISOString() + '\n\nScope: ' + (full ? 'full regression' : 'targeted (' + suites.join(', ') + ')') + '\n\n' +
         '| Check | Status | Details |\n|---|---|---|\n' +
         rows.map(row => '| '+row.name+' | '+row.status+' | '+row.detail.replaceAll('|','/').replaceAll('\n',' ')+' |').join('\n') +
         '\n\nOverall: **'+(failed?'FAIL':'PASS')+'**\n';
@@ -181,4 +203,4 @@ async function main() {
   }
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await main();
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await runChecks();

@@ -96,7 +96,7 @@ or a reusable shell profile.
 | ML regression | `python -m unittest discover -s ml/tests -p "test_*.py" -v` |
 | Frontend lint | `cd client && npm run lint` |
 | Frontend build | `cd client && npm run build` |
-| Deployment script unit tests (no live probes) | `node --test scripts/tests/render-deployment-smoke-test.test.mjs scripts/tests/booking-capacity-load-test.test.mjs scripts/tests/local-test-runner.test.mjs scripts/tests/project-context.test.mjs` |
+| Deployment script unit tests (no live probes) | `node --test "scripts/tests/*.test.mjs"` |
 
 The runner creates separate randomly named databases for backend and ML
 tests and drops only databases it successfully created. A failed migration
@@ -195,3 +195,77 @@ handoff, with evidence and links rather than copied history.
 
 Targeted check: `node --test scripts/tests/project-context.test.mjs`.
 The full local runner and GitHub CI also execute these tests.
+
+## 8. Fast development checks (Windows and Linux)
+
+From the root, after fetching the base you intend to compare against:
+
+```sh
+git fetch origin main
+node scripts/test-changed.mjs
+node scripts/test-changed.mjs --run
+# Optional: compare against an explicit local commit/ref
+node scripts/test-changed.mjs --base HEAD --run
+node scripts/code-index.mjs --counts
+node scripts/code-index.mjs
+node scripts/project-health.mjs
+```
+
+Commands work in PowerShell and Bash. The default is a dry-run plan using the
+merge base with local origin/main plus staged, unstaged and untracked changes
+(including deletions). No paths/diffs are printed. An unavailable base or
+unclassified change selects everything. Client changes select frontend;
+ML changes select ML and backend; server/database changes also select frontend.
+Docs and ordinary script changes select script tests; shared runners and CI
+select all. These are conservative suite groups, not a precise dependency graph.
+
+The execution uses the same isolated runner and reports its scope. Configure
+the dedicated local database exactly as in section 2 if backend or ML is
+selected. Script-only and frontend-only checks do not need PostgreSQL; frontend
+needs client dependencies. Script-only needs Node/Git only. No app .env is used.
+A targeted PASS (or no detected changes) is not full regression evidence.
+Run the original full runner and verify CI before merging. The health command
+shows counts and the most recent local report status, which is historical and
+not proof of health at the current commit. No network/CI/production probe or
+automatic dependency audit is performed. Review output before sharing.
+
+Optional fast pre-commit check (Git for Windows includes the shell):
+
+```sh
+git config --get core.hooksPath
+# Only if no custom hook path or existing pre-commit hook needs preserving:
+git config --local core.hooksPath .githooks
+# To undo this opt-in, if previously unset:
+git config --local --unset core.hooksPath
+```
+
+The hook checks staged whitespace/conflict-marker errors only; it never runs
+tests, installs packages, reads secrets or contacts services. It is not a
+secret scanner. Do not replace existing hooks silently; integrate manually.
+
+## 9. GitHub Actions usage
+
+CrowdCast was public at verification. Standard GitHub-hosted runners are free
+for public repositories; private-repo allowances and billing differ. See
+[GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions)
+and repository Actions/owner Settings → Billing and licensing for usage.
+Runner minutes and GitHub API token permissions are different from ChatGPT
+usage; this workflow has no LLM API calls.
+
+- Run changed-area checks locally; push coherent tested commits instead of
+  triggering CI for each small edit. Use draft PRs for review, not as a promise
+  to skip checks. Avoid repeated manual dispatch and rerun only failed jobs
+  after investigating transient failures.
+- Keep existing lockfile/requirements caches and stale-run cancellation.
+  Job timeouts bound runaway work; script unit tests share one invocation,
+  followed by a compact repository health summary in the existing job.
+- Keep all four full CI jobs on PRs and main pushes (no required-check path
+  exclusions). Use the existing read-only GITHUB_TOKEN permissions and
+  disable persisted checkout credentials. Do not put a PAT in the workflow.
+- No scheduled runs, extra AI services, or production credentials are needed.
+  Avoid large artifacts and logs. Do not switch to self-hosted runners on
+  a personal workstation for public/untrusted PRs merely to save minutes.
+
+See [ADR 0001](adr/0001-safe-local-first-ci.md) and
+[AI task template](AI_TASK_TEMPLATE.md). Savings depend on actual runs and
+cache hits; no measured billing reduction is claimed.

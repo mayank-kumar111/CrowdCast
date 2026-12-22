@@ -367,3 +367,8 @@ Run the full suite locally on Windows or Linux using the [local testing guide](.
 For AI-assisted development, start with [AGENTS.md](./AGENTS.md) and
 [project state](./docs/PROJECT_STATE.md). Generate a compact, read-only handoff
 with `node scripts/project-context.mjs` (Windows or Linux).
+
+For faster local iteration, use `node scripts/test-changed.mjs` (dry-run),
+`node scripts/code-index.mjs --counts` and `node scripts/project-health.mjs`.
+See the [AI task template](./docs/AI_TASK_TEMPLATE.md) and the local testing
+guide for targeted execution, optional Git hooks and CI usage.
