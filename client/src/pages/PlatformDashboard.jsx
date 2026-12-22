@@ -1,13 +1,18 @@
 import { useEffect, useRef, useState } from 'react';
 import { usePlatformAccess } from '../components/auth/platformAccessContext';
 import Alert from '../components/ui/Alert';
+import ProviderOperationsPanel from '../components/ProviderOperationsPanel';
 import { FormField, TextInput, SelectInput } from '../components/ui/FormField';
 import '../styles/platform.css';
 
 const EMPTY = { name: '', slug: '', city: '', countryCode: 'IN' };
 const FILTERS = [['', 'All locations'], ['legacy', 'Legacy'], ['draft', 'Awaiting verification'], ['verified', 'Verified candidate'], ['suspended', 'Suspended onboarding']];
 const EVENTS = { draft_created: 'Draft created', organization_verified: 'Organization verified', onboarding_suspended: 'Onboarding suspended',
-  onboarding_resumed: 'Onboarding resumed', staff_invitation_previewed: 'Staff invitation previewed' };
+  onboarding_resumed: 'Onboarding resumed', staff_invitation_previewed: 'Staff invitation previewed',
+  provider_operation_started:'Provider operation started',provider_operation_succeeded:'Provider operation confirmed',
+  provider_operation_needs_review:'Provider operation needs review',provider_operation_reconciled:'Provider operation reconciled',
+  invitation_revocation_started:'Invitation revocation started',invitation_revoked:'Invitation revoked',
+  invitation_revocation_needs_review:'Revocation needs review',invitation_status_checked:'Invitation status checked' };
 const dateTime = value => value && !Number.isNaN(Date.parse(value)) ? new Date(value).toLocaleString('en-IN') : '—';
 
 function Metric({ label, value, detail }) {
@@ -72,9 +77,9 @@ export default function PlatformDashboard() {
     setMessage('');
     setActionError('');
     try {
-      await work(controller.signal);
+      const response=await work(controller.signal);
       if (controller.signal.aborted) return;
-      setMessage(success);
+      setMessage(typeof success==='function'?success(response):success);
       after?.();
     } catch (err) {
       if (!controller.signal.aborted) {
@@ -105,7 +110,7 @@ export default function PlatformDashboard() {
       <Metric label="Verified candidates" value={data?.summary.verified} detail="Awaiting release approval"/>
       <Metric label="Suspended" value={data?.summary.suspended} detail="Onboarding paused"/>
     </section>
-    <Alert type="info">New venues remain inactive. Organization verification reserves a candidate only; no live invitations or operational access are granted.</Alert>
+    <Alert type="info">New venues remain inactive. Organization candidates do not grant operational access. Test-instance provider operations require separate authorization.</Alert>
     {current?.error && <Alert type="error">{current.error}</Alert>}
     {actionError && <Alert type="error">{actionError}</Alert>}
     {message && <Alert type="success">{message}</Alert>}
@@ -147,6 +152,7 @@ export default function PlatformDashboard() {
           onClick={()=>act(signal=>api.preview(location.id,signal),'Staff invitation preview: org:member. Delivery is disabled; no invitation sent.')}>Preview staff invitation</button>
       </div>
     </section>}
+    {location && <ProviderOperationsPanel key={location.id} location={location} enabled={data.summary.provider_operations_enabled} busy={busy} act={act}/>}
     <section className="card platform-panel"><h2>Platform audit history</h2><div className="table-wrapper"><table className="data-table">
       <thead><tr><th>Event</th><th>Location</th><th>Actor</th><th>Time</th></tr></thead><tbody>{data?.events.map(event=><tr key={event.id}>
         <td>{EVENTS[event.action] || event.action}</td><td>{event.slug}</td><td className="platform-id">{event.actor_clerk_user_id}</td><td>{dateTime(event.created_at)}</td></tr>)}

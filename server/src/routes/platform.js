@@ -59,4 +59,25 @@ router.post('/locations/:id/suspend', [locationId(), exactBody([])], controller.
 router.post('/locations/:id/resume', [locationId(), exactBody([])], controller.resume);
 router.post('/locations/:id/invitation-preview', [locationId(), exactBody([])], controller.previewStaffInvitation);
 
+// Dangerous provider operations are disabled by default and require exact
+// confirmation, fixed endpoint roles and a server-side test-instance gate.
+const operationId = () => param('operationId').isUUID(4);
+const confirm = value => body('confirm').isString().bail().equals(value);
+const invitation = () => [
+  locationId(), exactBody(['email','confirm']), confirm('send-test-invitation'),
+  body('email').isString().bail().trim().isLength({min:3,max:254}).bail().isEmail(),
+];
+router.get('/locations/:id/provider-operations', [locationId(), ...pagination()], controller.listProviderOperations);
+router.post('/locations/:id/provision-organization', [locationId(), exactBody(['confirm']), confirm('create-test-organization')], controller.startProviderOperation('organization'));
+router.post('/locations/:id/admin-invitation', invitation(), controller.startProviderOperation('admin_invitation'));
+router.post('/locations/:id/staff-invitation', invitation(), controller.startProviderOperation('staff_invitation'));
+router.post('/locations/:id/provider-operations/:operationId/reconcile', [
+  locationId(), operationId(), body().custom(value => value === undefined || (value !== null && typeof value === 'object' &&
+    !Array.isArray(value) && Object.keys(value).every(key=>key==='providerId'))),
+  body('providerId').optional().isString().bail().matches(/^orginv_[A-Za-z0-9_-]{1,248}$/),
+], controller.reconcileProviderOperation);
+router.post('/locations/:id/provider-operations/:operationId/revoke', [
+  locationId(), operationId(), exactBody(['confirm']), confirm('revoke-test-invitation'),
+], controller.revokeProviderInvitation);
+
 module.exports = router;

@@ -77,15 +77,24 @@ function canVerify(location, orgId) {
   }
 }
 
+async function guardProvisioning(db, location) {
+  if (location.organization_candidate_id) return;
+  const {rows}=await db.query("SELECT 1 FROM platform_provider_operations WHERE location_id=$1 AND kind='organization'", [location.id]);
+  if(rows.length) throw fail(409,'A provisioning operation is reserved; use provider reconciliation.');
+}
+
 async function verifyCandidate(db, id, orgId, actor, verifier) {
   // Avoid provider calls for ineligible records, then recheck under row lock
   // after the read-only provider lookup. Never hold a transaction during IO.
-  canVerify(await readDraft(db, id), orgId);
+  const draft=await readDraft(db,id);
+  canVerify(draft,orgId);
+  await guardProvisioning(db,draft);
   await verifier(orgId);
   try {
     return await mutate(actor, async client => {
       const location = await readDraft(client, id, true);
       canVerify(location, orgId);
+      await guardProvisioning(client,location);
       if (location.organization_candidate_id === orgId) return location;
       const { rows: [updated] } = await client.query(
         `UPDATE locations SET organization_candidate_id = $2, organization_verified_at = NOW()
@@ -105,6 +114,10 @@ async function setSuspended(id, suspended, actor) {
   return mutate(actor, async client => {
     const location = await readDraft(client, id, true);
     if (Boolean(location.onboarding_suspended_at) === suspended) return location;
+    if (suspended) {
+      const {rows}=await client.query("SELECT 1 FROM platform_provider_operations WHERE location_id=$1 AND (status='started' OR revoke_state='started') AND updated_at>NOW()-INTERVAL '60 seconds'", [id]);
+      if(rows.length) throw fail(409,'A provider operation is still in progress; wait before suspending onboarding.');
+    }
     const { rows: [updated] } = await client.query(
       `UPDATE locations SET onboarding_suspended_at = CASE WHEN $2::boolean THEN NOW() ELSE NULL END
         WHERE id = $1 RETURNING ${FIELDS}`, [id, suspended]);

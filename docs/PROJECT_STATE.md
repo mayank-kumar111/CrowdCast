@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-22; baseline main `e19615d`, PR #47 merged. Confirm current
+As of 2026-12-22; baseline main `2051cf9`, PR #48 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -31,9 +31,9 @@ branch, PRs and CI before edits; this document is not live status.
 ## Next
 Module 7D: [staged platform onboarding](MODULE7D_PLATFORM_ONBOARDING.md) adds
 platform dashboard, migration 008, verified candidates, audit, suspension and
-non-delivering staff invitation preview. Verify PR/CI before treating as merged.
-Next: provider operations and 7E release gates only after explicit approval;
-no live organization creation, invitations, operational binding or activation.
+non-delivering staff invitation preview. PR #48 CI run 51018886648 passed (215 backend, 18 ML, 28 script tests, migrations 001–008 and replay).
+7D.2: [controlled test-instance provisioning](MODULE7D2_CONTROLLED_CLERK_OPERATIONS.md) adds migration 009, durable claims, admin/staff invitations, read-only reconciliation and pending revocation. Verify PR/CI before treating as merged.
+Next: approved staging rehearsal and 7E release gates; no live provider operations, operational binding or activation.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:

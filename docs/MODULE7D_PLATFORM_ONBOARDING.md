@@ -40,6 +40,10 @@ IDs are validated lossless PostgreSQL bigint strings. 401/403: authentication/au
 4. Only with permission to perform read-only calls in the correct Clerk test instance, set `PLATFORM_ORGANIZATION_VERIFICATION_ENABLED=true` there. The server uses Clerk's documented `clerkClient.organizations.getOrganization({ organizationId })` API, checks exact returned ID, bounds wait time and sanitizes provider errors. [Clerk reference](https://clerk.com/docs/reference/backend/organization/get-organization). Verify an existing test organization; duplicate reservation and replacement are blocked. Pause/resume onboarding, preview staff invitation and check audit.
 5. Do not create organizations, send real test invitations, bind candidates operationally, activate venues or enable RLS. Candidate existence is a point-in-time provider check, not proof of ownership/membership or authorization. Explicit re-verification and independent binding approval are required at release. Compatibility mode from 7B still permits legacy org-role access and must not be used to onboard independent organizations. Draft suspension pauses onboarding only; it does not suspend an existing Clerk organization/user or legacy venue access.
 
+## Module 7D.2 follow-up
+
+See [controlled test-instance provisioning and invitations](MODULE7D2_CONTROLLED_CLERK_OPERATIONS.md) for migration 009 and separately gated provider writes. The 7D read-only candidate path remains non-operational. No real provider operation was performed in development.
+
 ## Remaining release gates
 
 Provider organization creation/invitation delivery, venue administrator assignment, replacement or release of reservations, operational suspension/revocation, verified tenant binding and activation remain separate approved changes. They require idempotent provider operations, reconciliation/compensation for partial failures, least-privilege access, privacy/retention policy, authorization enforcement, two-location tests and explicit release approval. See [7C.4](MODULE7C4_TENANT_DATABASE_SECURITY.md).

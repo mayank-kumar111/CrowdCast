@@ -4,6 +4,7 @@ const { validationResult } = require('express-validator');
 const db = require('../db/pool');
 const service = require('../services/platformLocationService');
 const verifier = require('../services/platformOrganizationVerifier');
+const providerOps = require('../services/platformProviderService');
 const { asyncHandler } = require('../utils/asyncHandler');
 
 const getPlatformIdentity = (req, res) => res.json({
@@ -38,7 +39,7 @@ const createLocation = asyncHandler(async (req, res) => {
 
 const getSummary = asyncHandler(async (req, res) => {
   res.json({ success: true, data: { ...await service.getSummary(db),
-    verification_enabled: verifier.verificationEnabled() } });
+    verification_enabled: verifier.verificationEnabled(), provider_operations_enabled: await providerOps.configurationReady() } });
 });
 
 const listAudit = asyncHandler(async (req, res) => {
@@ -71,5 +72,26 @@ const previewStaffInvitation = asyncHandler(async (req, res) => {
   res.json({ success: true, data });
 });
 
-module.exports = { getPlatformIdentity, listLocations, createLocation, getSummary, listAudit,
+const listProviderOperations = asyncHandler(async (req,res)=>{
+  if(!validInput(req,res)) return;
+  const {operations,pagination,eligibility}=await providerOps.listOperations(req.params.id,{page:Number(req.query.page??1),limit:Number(req.query.limit??25)});
+  res.json({success:true,data:operations,pagination,eligibility});
+});
+const startProviderOperation = kind => asyncHandler(async (req,res)=>{
+  if(!validInput(req,res)) return;
+  const data=await providerOps.start(req.params.id,req.clerkAuth.userId,kind,req.body.email);
+  res.json({success:true,data});
+});
+const reconcileProviderOperation = asyncHandler(async (req,res)=>{
+  if(!validInput(req,res)) return;
+  const data=await providerOps.reconcile(req.params.id,req.params.operationId,req.clerkAuth.userId,req.body?.providerId);
+  res.json({success:true,data});
+});
+const revokeProviderInvitation = asyncHandler(async (req,res)=>{
+  if(!validInput(req,res)) return;
+  const data=await providerOps.revoke(req.params.id,req.params.operationId,req.clerkAuth.userId);
+  res.json({success:true,data});
+});
+
+module.exports = { listProviderOperations, startProviderOperation, reconcileProviderOperation, revokeProviderInvitation, getPlatformIdentity, listLocations, createLocation, getSummary, listAudit,
   verifyOrganization, suspend: setSuspended(true), resume: setSuspended(false), previewStaffInvitation };
