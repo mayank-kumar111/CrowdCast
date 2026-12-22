@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { venuePath } from '../utils/venueContext';
 
 const BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:5000';
 
@@ -38,9 +39,14 @@ api.interceptors.response.use(
   }
 );
 
+export const venuesApi = {
+  list: signal => api.get('/venues', { signal }),
+  get: (slug, signal) => api.get(venuePath(slug), { signal }),
+};
+
 export const slotsApi = {
-  list: (date) => api.get('/slots', { params: date ? { date } : {} }),
-  get: (id) => api.get(`/slots/${id}`),
+  list: (date, slug, signal) => api.get(venuePath(slug, '/slots'), { params: date ? { date } : {}, signal }),
+  get: (id, slug) => api.get(venuePath(slug, `/slots/${id}`)),
   create: (data) => api.post('/slots', data),
   updateStatus: (id, status) => api.patch(`/slots/${id}/status`, { status }),
 };
@@ -53,30 +59,30 @@ export const predictionApi = {
 };
 
 export const visitorsApi = {
-  register: (data) => api.post('/visitors', data),
+  register: (data, slug) => api.post(venuePath(slug, '/visitors'), data),
 };
 
 export const schoolGroupsApi = {
-  register: (data) => api.post('/school-groups', data),
+  register: (data, slug) => api.post(venuePath(slug, '/school-groups'), data),
 };
 
 export const bookingsApi = {
-  requestManagementLink: (ref) => api.post(`/bookings/${ref}/management-link`),
-  get: (ref, managementToken) => api.get(`/bookings/${ref}`, {
+  requestManagementLink: (ref, slug) => api.post(venuePath(slug, `/bookings/${ref}/management-link`)),
+  get: (ref, managementToken, slug) => api.get(venuePath(slug, `/bookings/${ref}`), {
     headers: managementToken ? { 'X-Booking-Management-Token': managementToken } : {},
   }),
-  cancel: (ref, managementToken) => api.patch(`/bookings/${ref}/cancel`, {}, {
+  cancel: (ref, managementToken, slug) => api.patch(venuePath(slug, `/bookings/${ref}/cancel`), {}, {
     headers: managementToken ? { 'X-Booking-Management-Token': managementToken } : {},
   }),
-  reschedule: (ref, new_slot_id, managementToken) => api.patch(
-    `/bookings/${ref}/reschedule`,
+  reschedule: (ref, new_slot_id, managementToken, slug) => api.patch(
+    venuePath(slug, `/bookings/${ref}/reschedule`),
     { new_slot_id },
     { headers: managementToken ? { 'X-Booking-Management-Token': managementToken } : {} },
   ),
 };
 
 export const ticketsApi = {
-  get: (confirmationCode) => api.get(`/tickets/${confirmationCode}`),
+  get: (confirmationCode, slug, signal) => api.get(venuePath(slug, `/tickets/${confirmationCode}`), { signal }),
 };
 
 export const visitEventsApi = {

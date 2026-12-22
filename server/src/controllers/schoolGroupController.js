@@ -1,6 +1,7 @@
 'use strict';
 
 const { validationResult } = require('express-validator');
+const { publicBookingView } = require('../utils/publicBookingView');
 const registrationService = require('../services/registrationService');
 const { asyncHandler } = require('../utils/asyncHandler');
 
@@ -31,13 +32,14 @@ const registerSchoolGroup = asyncHandler(async (req, res) => {
     notes,
   }, {
     slot_id, visitor_count: totalCount,
-  });
+  }, ...(req.publicVenue ? [req.publicVenue.locationId] : []));
 
   res.status(201).json({
     success: true,
     data: {
-      school_group: schoolGroup,
-      booking,
+      ...(!req.publicVenue && { school_group: schoolGroup }),
+      booking: req.publicVenue ? publicBookingView(booking) : booking,
+      ...(req.publicVenue && { venue: req.publicVenue.venue }),
       total_visitors: totalCount,
     },
   });

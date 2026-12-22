@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-22; baseline main `3820f49`, PR #50 merged. Confirm current
+As of 2026-12-22; baseline main `0575685`, PR #51 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -41,8 +41,10 @@ PR #50 CI run 51024258432 passed (239 backend tests / 41 suites, 18 ML,
 28 scripts, 10 migrations and replay; frontend build passed, 13 lint warnings).
 7E.1: [transaction scope and role readiness](MODULE7E1_TENANT_TRANSACTIONS.md);
 Node operational and Python legacy reads now bind context within transactions.
-Role template is review-only. Next: actual staging role verification,
-venue-aware public booking/ML, and two-organization rehearsal. No activation.
+Role template is review-only. PR #51 CI passed: 242 backend tests / 42 suites,
+21 ML, 28 script tests, 10 migrations and replay; frontend build passed, 13 lint warnings.
+
+7E.2: [public venue directory and booking](MODULE7E2_PUBLIC_VENUES.md); migration 011 gates discovery to legacy Science Express. No new activation. Next: venue-aware delivery, scanning and ML verification.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:

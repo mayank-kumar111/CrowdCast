@@ -8,6 +8,8 @@ import { PlatformAccessProvider, PlatformRoute } from './components/auth/Platfor
 
 // Route-level lazy loading keeps page-specific dependencies out of the initial bundle.
 // In particular, the camera scanner's QR decoding code is loaded only when needed.
+const VenueDirectory = lazy(() => import('./pages/VenueDirectory.jsx'));
+const VenueLayout = lazy(() => import('./pages/VenueLayout.jsx'));
 const Home = lazy(() => import('./pages/Home.jsx'));
 const SlotBrowser = lazy(() => import('./pages/SlotBrowser.jsx'));
 const VisitorRegistration = lazy(() => import('./pages/VisitorRegistration.jsx'));
@@ -70,6 +72,14 @@ export default function App() {
           <Suspense fallback={<RouteLoading />}>
             <Routes>
               <Route path="/" element={<Home />} />
+              <Route path="/venues" element={<VenueDirectory />} />
+              <Route path="/venues/:slug" element={<VenueLayout />}>
+                <Route index element={<SlotBrowser />} />
+                <Route path="register" element={<VisitorRegistration />} />
+                <Route path="school-register" element={<SchoolRegistration />} />
+                <Route path="my-booking" element={<BookingLookup />} />
+                <Route path="ticket/:confirmationCode" element={<TicketView />} />
+              </Route>
               <Route path="/slots" element={<SlotBrowser />} />
               <Route path="/slots/manage" element={<AdminRoute><SlotManage /></AdminRoute>} />
               <Route path="/register" element={<VisitorRegistration />} />

@@ -10,7 +10,7 @@ const { asyncHandler } = require('../utils/asyncHandler');
  */
 const getTicket = asyncHandler(async (req, res) => {
   const { confirmationCode } = req.params;
-  const booking = await bookingService.getBookingByConfirmationCode(confirmationCode);
+  const booking = await bookingService.getBookingByConfirmationCode(confirmationCode, ...(req.publicVenue ? [req.publicVenue.locationId] : []));
 
   if (!booking) {
     return res.status(404).json({
@@ -23,6 +23,7 @@ const getTicket = asyncHandler(async (req, res) => {
   res.json({
     success: true,
     data: {
+      ...(req.publicVenue && { venue: req.publicVenue.venue }),
       booking_ref: booking.booking_ref,
       confirmation_code: booking.confirmation_code,
       booking_type: booking.booking_type,

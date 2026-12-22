@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useVenue, venuePath } from '../utils/venueContext';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { bookingsApi, slotsApi } from '../api';
 import { LoadingState, EmptyState } from '../components/ui/States';
 import Alert from '../components/ui/Alert';
@@ -11,6 +12,7 @@ import { formatDate, formatSlotTime, bookingTypeLabel, todayString } from '../ut
 import { Link } from 'react-router-dom';
 
 export default function BookingLookup() {
+  const { slug } = useVenue();
   const [ref, setRef] = useState('');
   const [booking, setBooking] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -26,6 +28,8 @@ export default function BookingLookup() {
   // Reschedule modal
   const [showRescheduleModal, setShowRescheduleModal] = useState(false);
   const [newDate, setNewDate] = useState(todayString());
+  const slotRequest = useRef(null);
+  useEffect(() => () => slotRequest.current?.abort(), []);
   const [newSlots, setNewSlots] = useState([]);
   const [newSlotsLoading, setNewSlotsLoading] = useState(false);
   const [newSelectedSlot, setNewSelectedSlot] = useState(null);
@@ -41,7 +45,7 @@ export default function BookingLookup() {
       if (!token) {
         setManagementToken(null);
         setManagementTokenRef(null);
-        await bookingsApi.requestManagementLink(bookingRef);
+        await bookingsApi.requestManagementLink(bookingRef, slug);
         setActionMsg({
           type: 'success',
           text: 'If a matching booking exists, a secure management link will be sent to its registered email address. Check your inbox and spam folder.',
@@ -49,7 +53,7 @@ export default function BookingLookup() {
         return;
       }
 
-      const res = await bookingsApi.get(bookingRef, token);
+      const res = await bookingsApi.get(bookingRef, token, slug);
       setManagementToken(token);
       setManagementTokenRef(bookingRef.toUpperCase());
       setBooking(res.data);
@@ -62,7 +66,7 @@ export default function BookingLookup() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [slug]);
   useEffect(() => {
     const fragment = window.location.hash.slice(1);
     if (!fragment) return;
@@ -91,7 +95,7 @@ export default function BookingLookup() {
   async function handleCancel() {
     setCancelling(true);
     try {
-      await bookingsApi.cancel(booking.booking_ref, managementToken);
+      await bookingsApi.cancel(booking.booking_ref, managementToken, slug);
       setBooking((prev) => ({ ...prev, status: 'cancelled' }));
       setManagementToken(null);
       setManagementTokenRef(null);
@@ -105,13 +109,19 @@ export default function BookingLookup() {
   }
 
   async function loadNewSlots(date) {
+    slotRequest.current?.abort();
+    const controller = new AbortController();
+    slotRequest.current = controller;
+    setNewSlots([]);
     setNewSlotsLoading(true);
     setNewSelectedSlot(null);
     try {
-      const res = await slotsApi.list(date);
-      setNewSlots(res.data);
+      const res = await slotsApi.list(date, slug, controller.signal);
+      if (!controller.signal.aborted) setNewSlots(res.data);
+    } catch (err) {
+      if (!controller.signal.aborted) setActionMsg({type: 'error', text: err.message});
     } finally {
-      setNewSlotsLoading(false);
+      if (!controller.signal.aborted) setNewSlotsLoading(false);
     }
   }
 
@@ -122,10 +132,10 @@ export default function BookingLookup() {
   }
 
   async function handleReschedule() {
-    if (!newSelectedSlot) return;
+    if (!newSelectedSlot || newSlotsLoading || rescheduling) return;
     setRescheduling(true);
     try {
-      const res = await bookingsApi.reschedule(booking.booking_ref, newSelectedSlot.id, managementToken);
+      const res = await bookingsApi.reschedule(booking.booking_ref, newSelectedSlot.id, managementToken, slug);
       setBooking((prev) => ({
         ...prev,
         slot_id: res.data.slot_id,
@@ -248,7 +258,7 @@ export default function BookingLookup() {
                 flexWrap: 'wrap',
               }}>
                 <Link
-                  to={`/ticket/${booking.confirmation_code}`}
+                  to={venuePath(slug, `/ticket/${booking.confirmation_code}`)}
                   className="btn btn--primary btn--sm"
                 >
                   View Ticket

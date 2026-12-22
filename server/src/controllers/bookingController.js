@@ -28,7 +28,7 @@ const requestManagementLink = asyncHandler(async (req, res) => {
   }
 
   // Generic response prevents revealing whether a booking or recipient email exists.
-  await bookingService.requestManagementLink(req.params.ref);
+  await bookingService.requestManagementLink(req.params.ref, ...(req.publicVenue ? [req.publicVenue.locationId] : []));
   res.status(202).json({
     success: true,
     message: 'If an eligible booking exists, a secure management link will be sent to the email address associated with it.',

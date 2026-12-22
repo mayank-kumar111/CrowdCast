@@ -446,3 +446,10 @@ ALTER TABLE notifications
   );
 CREATE INDEX IF NOT EXISTS notifications_delivery_claim_idx
   ON notifications(location_id, status, delivery_claimed_at);
+
+-- Module 7E.2: discovery gate; only original legacy venue may be public.
+ALTER TABLE locations ADD COLUMN IF NOT EXISTS public_booking_enabled BOOLEAN NOT NULL DEFAULT FALSE;
+UPDATE locations SET public_booking_enabled = TRUE WHERE slug = 'science-express' AND status = 'legacy';
+ALTER TABLE locations DROP CONSTRAINT IF EXISTS locations_public_booking_legacy_only,
+  ADD CONSTRAINT locations_public_booking_legacy_only
+  CHECK (NOT public_booking_enabled OR (slug = 'science-express' AND status = 'legacy'));
