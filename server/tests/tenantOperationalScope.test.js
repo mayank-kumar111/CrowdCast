@@ -11,6 +11,20 @@ jest.mock('../src/services/mlPredictionService', () => ({
   requestPeakPeriods: jest.fn().mockResolvedValue({ available: false, peak_periods: [] }),
 }));
 
+// Explicitly test-only simulated mapping. Real middleware is used by all
+// other tests and continues to deny this draft organization in production.
+let mockRehearsal = false;
+jest.mock('../src/middleware/tenantContext', () => {
+  const real = jest.requireActual('../src/middleware/tenantContext');
+  return { ...real, requireLegacyTenantWhenEnabled: (req, res, next) => {
+    if (mockRehearsal && req.clerkAuth?.orgId === 'org_b') {
+      req.tenant = Object.freeze({locationId:'9007199254740995',slug:'venue-b',organizationId:'org_b'});
+      return next();
+    }
+    return real.requireLegacyTenantWhenEnabled(req,res,next);
+  }};
+});
+
 const request = require('supertest');
 const db = require('../src/db/pool');
 const { getAuth } = require('@clerk/express');
@@ -136,4 +150,29 @@ test('unmapped organizations are denied and staff cannot read admin analytics', 
   }
   getAuth.mockReturnValue(identity('org_a','org:member'));
   expect((await request(app).get('/api/analytics/summary?from='+DATE+'&to='+DATE)).status).toBe(403);
+});
+
+test('simulated second tenant receives only its own scans and analytics, never legacy ML', async () => {
+  mockRehearsal = true;
+  try {
+    getAuth.mockReturnValue(identity('org_b'));
+    expect((await request(app).get('/api/visit-events/LOCAL-A').set('X-Location-Id', A)).status).toBe(404);
+    expect((await request(app).post('/api/visit-events').send({booking_ref:'LOCAL-A',event_type:'exit',location_id:A})).status).toBe(404);
+    const own = await request(app).get('/api/visit-events/FOREIGN-B');
+    expect(own.status).toBe(200);
+    const metrics = await request(app).get('/api/dashboard/summary?date='+DATE);
+    expect(metrics.status).toBe(200);
+    expect(metrics.body.data.metrics).toMatchObject({total_bookings:1,booked_visitors:70,current_crowd:70});
+    const report = await request(app).get('/api/analytics/summary?from='+DATE+'&to='+DATE);
+    expect(report.status).toBe(200);
+    expect(report.body.data.slots.map(s=>s.slot_id)).toEqual([201]);
+    expect((await request(app).get('/api/predictions/slots/101')).status).toBe(404);
+    expect((await request(app).get('/api/predictions/slots/201')).status).toBe(404);
+    expect((await request(app).get('/api/predictions/peak-periods?date='+DATE)).status).toBe(503);
+    expect(ml.requestPrediction).not.toHaveBeenCalled();
+    expect(ml.requestPeakPeriods).not.toHaveBeenCalled();
+  } finally {
+    mockRehearsal = false;
+  }
+  expect((await request(app).get('/api/dashboard/summary?date='+DATE)).status).toBe(403);
 });

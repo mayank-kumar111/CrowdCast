@@ -99,3 +99,21 @@ test('revocation takes effect on the next request', async () => {
     await pool.query('INSERT INTO platform_admins (clerk_user_id) VALUES ($1)', [adminId]);
   }
 });
+
+test('readiness is platform-only, non-cacheable, read-only and always blocks activation', async () => {
+  getAuth.mockReturnValue({isAuthenticated:false});
+  expect((await request(app).get('/api/platform/readiness')).status).toBe(401);
+  getAuth.mockReturnValue({isAuthenticated:true,userId:'unlisted',orgId:'org_test',has:()=>true});
+  expect((await request(app).get('/api/platform/readiness')).status).toBe(403);
+  getAuth.mockReturnValue(adminIdentity);
+  const res = await request(app).get('/api/platform/readiness');
+  expect(res.status).toBe(200);
+  expect(res.headers['cache-control']).toBe('no-store');
+  expect(res.body.data).toMatchObject({ready:false,checks:{
+    tables_present:true,policies_present:true,legacy_write_gates_present:true,
+    rls_disabled:true,durable_claim_columns_present:true,no_nonlegacy_bindings:true
+  }});
+  expect(res.body.data.tables).toHaveLength(6);
+  expect(res.body.data.blockers.length).toBeGreaterThan(0);
+  expect(JSON.stringify(res.body)).not.toContain('clerk_organization_id');
+});

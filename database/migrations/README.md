@@ -55,3 +55,7 @@ Running the command again should report:
 Do not edit an applied migration. Add the next numbered migration instead.
 
 Keep `database/schema.sql` as the human-readable current schema reference; the migration directory is the authoritative change history.
+
+Migration 010 introduces durable notification delivery claims. Before rollout,
+stop old send/requeue processes and reconcile ambiguous historical attempts.
+See [Module 7E cutover](../../docs/MODULE7E_ACTIVATION_READINESS.md).

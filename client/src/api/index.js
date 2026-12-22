@@ -117,6 +117,7 @@ export function createPlatformApi(getToken) {
   return {
     me: signal => call('get', '/me', { signal }),
     summary: signal => call('get', '/summary', { signal }),
+    readiness: signal => call('get', '/readiness', { signal }),
     locations: (params, signal) => call('get', '/locations', { params, signal }),
     audit: (params, signal) => call('get', '/audit', { params, signal }),
     create: (data, signal) => call('post', '/locations', { data, signal }),

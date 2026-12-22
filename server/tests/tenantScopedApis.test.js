@@ -5,6 +5,20 @@ jest.mock('@clerk/express', () => ({
   clerkMiddleware: () => (req, res, next) => next(),
 }));
 
+// Explicitly test-only simulated mapping. Real middleware is used by all
+// other tests and continues to deny this draft organization in production.
+let mockRehearsal = false;
+jest.mock('../src/middleware/tenantContext', () => {
+  const real = jest.requireActual('../src/middleware/tenantContext');
+  return { ...real, requireLegacyTenantWhenEnabled: (req, res, next) => {
+    if (mockRehearsal && req.clerkAuth?.orgId === 'org_b') {
+      req.tenant = Object.freeze({locationId:'9007199254740995',slug:'venue-b',organizationId:'org_b'});
+      return next();
+    }
+    return real.requireLegacyTenantWhenEnabled(req,res,next);
+  }};
+});
+
 const request = require('supertest');
 const db = require('../src/db/pool');
 const { getAuth } = require('@clerk/express');
@@ -148,4 +162,28 @@ test('enqueue derives location from booking and never joins a foreign recipient'
   } finally {
     process.env.NODE_ENV = previous;
   }
+});
+
+test('simulated second tenant cannot list or mutate first tenant records; review blocks own retry', async () => {
+  mockRehearsal = true;
+  try {
+    getAuth.mockReturnValue(identity('org_b'));
+    const res = await request(app).get('/api/notifications?providerMessageId=same-provider').set('X-Location-Id', A);
+    expect(res.status).toBe(200);
+    expect(res.body.data.map(row=>row.id)).toEqual(['302']);
+    expect((await request(app).post('/api/notifications/301/requeue')).status).toBe(404);
+    expect((await request(app).patch('/api/slots/101/status').send({status:'closed'})).status).toBe(404);
+    await client.query('UPDATE notifications SET delivery_review_required=TRUE WHERE id=302');
+    const blocked = await request(app).post('/api/notifications/302/requeue');
+    expect(blocked.status).toBe(409);
+    expect((await client.query('SELECT status,notification_key FROM notifications WHERE id=302')).rows[0]).toEqual({status:'failed',notification_key:'key-b'});
+    const own = await request(app).patch('/api/slots/102/status').send({status:'closed'});
+    expect(own.status).toBe(200);
+    getAuth.mockReturnValue(identity('org_a'));
+    expect((await request(app).post('/api/notifications/302/requeue')).status).toBe(404);
+  } finally {
+    mockRehearsal = false;
+  }
+  getAuth.mockReturnValue(identity('org_b'));
+  expect((await request(app).get('/api/notifications')).status).toBe(403);
 });

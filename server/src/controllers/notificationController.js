@@ -62,6 +62,10 @@ const requeueNotification = asyncHandler(async (req, res) => {
     });
   }
 
+  if (result.reviewRequired) {
+    return res.status(409).json({ success: false, message: 'Delivery outcome requires provider reconciliation; requeue is blocked.' });
+  }
+
   if (result.invalidStatus) {
     return res.status(409).json({
       success: false,
