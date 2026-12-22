@@ -80,11 +80,15 @@ remain outstanding; no production change.
 7E.6: [controlled staging verification](MODULE7E6_CONTROLLED_STAGING_VERIFICATION.md).
 Read-only test-session identity/tenant access matrix, dedicated runtime login
 and pooled scope rehearsal, paginated metadata-only provider review inventory.
-Targeted 7E.6 checks: 32 backend tests / 3 suites, 6 script tests passed;
-frontend lint 9 warnings, zero errors; build passed. Staging settings are checked
-but not trusted as approval. Actual staging
-accounts, login setup, hosted checks, provider outcomes and accuracy remain
-unverified; no production changes or activation.
+User-confirmed Windows full regression for 7E.6 head `0e9ea7e` on 2026-12-22:
+265 backend / 46 suites, 26 ML, 35 script tests (326 passed); all 12 migrations,
+migration replay, disposable backup/restore (marker and migration ledger verified),
+restored database migration replay and frontend build passed; 9 lint warnings,
+zero errors. Backup rehearsal passed on rerun after adding PostgreSQL 16.16
+binaries to PATH. PR #54 CI run 51131017757 passed for this head.
+Staging settings are not trusted as approval. Actual staging accounts, login
+setup, hosted checks, provider outcomes and accuracy remain unverified; no
+production changes or activation.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
