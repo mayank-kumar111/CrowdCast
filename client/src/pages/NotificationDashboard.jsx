@@ -56,6 +56,8 @@ export default function NotificationDashboard() {
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [stats, setStats] = useState(null);
   const [reconciliation, setReconciliation] = useState(null);
+  const [reviewPage, setReviewPage] = useState(1);
+  const [reviewResult, setReviewResult] = useState(null);
   const [result, setResult] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [requeueingId, setRequeueingId] = useState(null);
@@ -83,18 +85,20 @@ export default function NotificationDashboard() {
       setRefreshing(true);
       setError('');
       try {
-        const [statsResponse, listResponse, reconciliationResponse] = await Promise.all([
+        const [statsResponse, listResponse, reconciliationResponse, reviewResponse] = await Promise.all([
           notificationsApi.getStats(signal),
           notificationsApi.list({
             status: status || undefined, limit: PAGE_SIZE, page,
             providerMessageId: providerMessageId || undefined, signal,
           }),
           notificationsApi.getReconciliation(signal),
+          notificationsApi.listReconciliationItems(reviewPage, signal),
         ]);
         if (signal.aborted) return;
         const rows = listResponse.data || [];
         setStats(statsResponse.data);
         setReconciliation(reconciliationResponse.data);
+        setReviewResult({page:reviewPage, rows:reviewResponse.data || [],hasNext:reviewResponse.pagination?.hasNext === true});
         if (!rows.length && page > 1) {
           setPage(page - 1);
           return;
@@ -107,6 +111,7 @@ export default function NotificationDashboard() {
             setResult(null);
             setStats(null);
             setReconciliation(null);
+            setReviewResult(null);
           }
         }
       } finally {
@@ -121,7 +126,7 @@ export default function NotificationDashboard() {
       controller.abort();
       window.clearTimeout(timer);
     };
-  }, [status, providerMessageId, page, viewKey, refreshVersion, requeueingId]);
+  }, [status, providerMessageId, page, viewKey, refreshVersion, requeueingId, reviewPage]);
 
   async function handleRequeue(notificationId) {
     if (requeueLock.current) return;
@@ -242,6 +247,25 @@ export default function NotificationDashboard() {
               <span>{reconciliation.review_required} quarantined · {reconciliation.in_flight} in flight
                 · {reconciliation.expired_in_flight} expired in flight · {reconciliation.attempted_unclaimed} attempted but unclaimed.</span>
               <span>Read-only inventory. Confirm provider outcomes before cutover; zero records is not release approval.</span>
+            </section>}
+
+            {reconciliation && <section className="dashboard-section">
+              <div className="dashboard-section__header"><h2>Delivery review records</h2></div>
+              {reviewResult?.page !== reviewPage ? <p>Loading review records…</p> :
+                reviewResult.rows.length === 0 ? <p>No records on this page.</p> :
+                <div className="table-wrapper"><table className="data-table notification-table" aria-label="Delivery review records">
+                  <thead><tr><th>ID</th><th>Status</th><th>Attempts</th><th>Provider ID</th><th>Review</th></tr></thead>
+                  <tbody>{reviewResult.rows.map(item => <tr key={item.id}>
+                    <td>{item.id}</td><td>{item.status}</td><td>{item.attempts}</td>
+                    <td className="notification-table__provider">{item.provider_message_id || 'Unconfirmed'}</td>
+                    <td>{item.delivery_review_required ? 'Quarantined' : item.has_claim ? 'Claimed' : 'Attempted'}</td>
+                  </tr>)}</tbody>
+                </table></div>}
+              <div className="notification-filter__summary">
+                <button className="btn btn--secondary" disabled={reviewPage === 1 || refreshing} onClick={() => setReviewPage(p => p - 1)}>Previous</button>
+                <span> Page {reviewPage} </span>
+                <button className="btn btn--secondary" disabled={refreshing || reviewResult?.page !== reviewPage || !reviewResult.hasNext} onClick={() => setReviewPage(p => p + 1)}>Next</button>
+              </div>
             </section>}
 
             {failedNotifications.length ? (

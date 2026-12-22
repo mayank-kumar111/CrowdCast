@@ -115,6 +115,8 @@ test('readiness is platform-only, non-cacheable, read-only and always blocks act
   }});
   expect(res.body.data.tables).toHaveLength(7);
   expect(res.body.data.release_evidence.activation_approval).toBe('not_granted');
+  expect(typeof res.body.data.checks.staging_test_clerk_configured).toBe('boolean');
+  expect(typeof res.body.data.checks.staging_workers_configured_off).toBe('boolean');
   expect(res.body.data.blockers.length).toBeGreaterThan(0);
   expect(JSON.stringify(res.body)).not.toContain('clerk_organization_id');
 });

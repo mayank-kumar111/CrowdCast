@@ -99,11 +99,17 @@ test('late success can finalize a quarantined original claim without a second se
 });
 
 test('cutover reconciliation inventory is tenant scoped and never clears review flags', async () => {
-  const { getReconciliationSummary } = require('../src/services/notificationService');
+  const { getReconciliationSummary, listReconciliationItems } = require('../src/services/notificationService');
   await client.query("UPDATE notifications SET status='failed', delivery_claim_token=NULL, delivery_claimed_at=NULL, delivery_review_required=true, attempts=1 WHERE id=401");
   await client.query("UPDATE notifications SET status='queued', delivery_claim_token=NULL, delivery_claimed_at=NULL, delivery_review_required=false, attempts=0 WHERE id=402");
   const before=(await client.query('SELECT id,status,delivery_review_required FROM notifications ORDER BY id')).rows;
   expect(await getReconciliationSummary(db,A)).toMatchObject({review_required:1,needs_cutover_review:1,release_clear:false});
   expect(await getReconciliationSummary(db,B)).toMatchObject({review_required:0,needs_cutover_review:0,release_clear:false});
+  const review=await listReconciliationItems(db,{locationId:A,limit:1});
+  expect(review.items).toHaveLength(1);
+  expect(review.items[0]).toMatchObject({id:'401',delivery_review_required:true,has_claim:false});
+  expect(review.items[0].recipient_email).toBeUndefined();
+  expect(review.items[0].delivery_claim_token).toBeUndefined();
+  expect((await listReconciliationItems(db,{locationId:B})).items).toEqual([]);
   expect((await client.query('SELECT id,status,delivery_review_required FROM notifications ORDER BY id')).rows).toEqual(before);
 });

@@ -8,6 +8,7 @@ jest.mock('../src/services/notificationService', () => ({
   listNotifications: jest.fn().mockResolvedValue({ notifications: [], pagination: { page: 1, limit: 50, hasNext: false } }),
   getNotificationStats: jest.fn(),
   getReconciliationSummary: jest.fn().mockResolvedValue({release_clear:false}),
+  listReconciliationItems: jest.fn().mockResolvedValue({items:[],pagination:{page:1,limit:50,hasNext:false}}),
   getNotificationOperationalHealth: jest.fn(),
   requeueFailedNotification: jest.fn(),
 }));
@@ -31,6 +32,7 @@ const routes = [
   ['get', '/api/notifications'],
   ['get', '/api/notifications/stats'],
   ['get', '/api/notifications/reconciliation'],
+  ['get', '/api/notifications/reconciliation/items'],
   ['get', '/api/notifications/health'],
   ['post', '/api/notifications/1/requeue'],
 ];
@@ -56,5 +58,11 @@ describe('Notification RBAC (real middleware, mocked Clerk identity)', () => {
     expect(res.status).toBe(200);
     expect(res.headers['cache-control']).toBe('no-store');
     expect(service.getReconciliationSummary).toHaveBeenCalledTimes(1);
+    const items=await request(app).get('/api/notifications/reconciliation/items?limit=1');
+    expect(items.status).toBe(200);
+    expect(items.headers['cache-control']).toBe('no-store');
+    expect(items.body.release_clear).toBe(false);
+    expect(service.listReconciliationItems).toHaveBeenCalledTimes(1);
+    expect((await request(app).get('/api/notifications/reconciliation/items?limit=101')).status).toBe(422);
   });
 });

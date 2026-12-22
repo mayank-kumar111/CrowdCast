@@ -111,6 +111,7 @@ export const notificationsApi = {
     api.get('/notifications', { params: { status, limit, page, providerMessageId }, signal }),
   getStats: (signal) => api.get('/notifications/stats', { signal }),
   getReconciliation: (signal) => api.get('/notifications/reconciliation', { signal }),
+  listReconciliationItems: (page, signal) => api.get('/notifications/reconciliation/items', { params: { page, limit: 10 }, signal }),
   requeue: (notificationId) => api.post(`/notifications/${notificationId}/requeue`),
 };
 

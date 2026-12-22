@@ -44,6 +44,12 @@ async function getActivationReadiness(db) {
     tenant_context_enforced: process.env.TENANT_CONTEXT_ENFORCED === 'true',
     nonlegacy_discovery_blocked: runtime?.nonlegacy_public === 0,
     provider_writes_disabled: process.env.PLATFORM_PROVIDER_WRITES_ENABLED !== 'true',
+    // Configuration evidence for the opt-in local staging verifier, not
+    // proof of provider identity or the state of another worker process.
+    staging_test_clerk_configured: process.env.PLATFORM_PROVIDER_ENVIRONMENT === 'staging' &&
+      /^sk_test_[A-Za-z0-9_-]+$/.test(process.env.CLERK_SECRET_KEY || ''),
+    staging_workers_configured_off: process.env.NOTIFICATION_WORKER_ENABLED === 'false' &&
+      process.env.FORECAST_SCHEDULER_ENABLED !== 'true',
   };
   return {
     ready: false,

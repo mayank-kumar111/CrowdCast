@@ -26,6 +26,10 @@ router.get(
 
 router.get('/stats', requireAdminAccess, controller.getNotificationStats);
 router.get('/reconciliation', requireAdminAccess, controller.getReconciliation);
+router.get('/reconciliation/items', requireAdminAccess, [
+  query('page').optional().isString().bail().isInt({min:1,max:100000}),
+  query('limit').optional().isString().bail().isInt({min:1,max:100}),
+], controller.listReconciliationItems);
 router.get('/health', requireAdminAccess, controller.getNotificationHealth);
 
 router.post(

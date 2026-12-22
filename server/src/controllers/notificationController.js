@@ -32,6 +32,14 @@ const getReconciliation = asyncHandler(async (req, res) => {
   res.set('Cache-Control', 'no-store').json({ success: true, data });
 });
 
+const listReconciliationItems = asyncHandler(async (req, res) => {
+  if (!validationResult(req).isEmpty()) return res.status(422).json({success:false,message:'Invalid pagination.'});
+  const {items,pagination} = await notificationService.listReconciliationItems(db, {
+    locationId:req.tenant?.locationId, page:Number(req.query.page ?? 1), limit:Number(req.query.limit ?? 50),
+  });
+  res.set('Cache-Control','no-store').json({success:true,data:items,pagination,release_clear:false});
+});
+
 const getNotificationHealth = asyncHandler(async (req, res) => {
   const queue = await notificationService.getNotificationOperationalHealth(db, req.tenant?.locationId);
   // Read persisted metrics from the dedicated worker process, not this API process.
@@ -89,6 +97,7 @@ module.exports = {
   listNotifications,
   getNotificationStats,
   getReconciliation,
+  listReconciliationItems,
   getNotificationHealth,
   requeueNotification,
 };
