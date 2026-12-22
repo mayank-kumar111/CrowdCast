@@ -164,3 +164,6 @@ jobs:
 
       - name: Test local runner safety and reporting
         run: node --test scripts/tests/local-test-runner.test.mjs
+
+      - name: Test compact project context
+        run: node --test scripts/tests/project-context.test.mjs

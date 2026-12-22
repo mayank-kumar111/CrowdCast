@@ -96,7 +96,7 @@ or a reusable shell profile.
 | ML regression | `python -m unittest discover -s ml/tests -p "test_*.py" -v` |
 | Frontend lint | `cd client && npm run lint` |
 | Frontend build | `cd client && npm run build` |
-| Deployment script unit tests (no live probes) | `node --test scripts/tests/render-deployment-smoke-test.test.mjs scripts/tests/booking-capacity-load-test.test.mjs scripts/tests/local-test-runner.test.mjs` |
+| Deployment script unit tests (no live probes) | `node --test scripts/tests/render-deployment-smoke-test.test.mjs scripts/tests/booking-capacity-load-test.test.mjs scripts/tests/local-test-runner.test.mjs scripts/tests/project-context.test.mjs` |
 
 The runner creates separate randomly named databases for backend and ML
 tests and drops only databases it successfully created. A failed migration
@@ -162,3 +162,36 @@ npm --prefix client audit --omit=dev
 ```
 
 At verification, both production-only audits and the full frontend audit reported zero vulnerabilities. The full backend audit reported 18 moderate findings in the development-only Jest/glob/minimatch dependency tree (GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c, GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4). These are not 18 independent root flaws. Treat them as residual risk: run tests on trusted source and patterns, review upstream compatible fixes, and rerun audits and regression after updates. Avoid forced upgrades or unverified overrides. Audit results are time-dependent and do not establish application security or production readiness.
+
+## 7. Compact context for AI-assisted development
+
+Start a new module conversation with [AGENTS.md](../AGENTS.md) and
+[PROJECT_STATE.md](PROJECT_STATE.md). From the repository root, collect context
+without reading application sources or secrets.
+
+Windows PowerShell (copy to clipboard, review before sharing):
+
+```powershell
+node scripts/project-context.mjs
+# Optional:
+node scripts/project-context.mjs | Set-Clipboard
+```
+
+Linux Bash:
+
+```bash
+node scripts/project-context.mjs
+```
+
+No database, credentials, network, npm install or paid service is required.
+The report includes branch/head, five recent commit hashes/dates (no subjects),
+up to 25 allowlisted tracked changed paths, counts of withheld and untracked
+entries, and the committed, size-limited project state. It does not include
+diffs, remote URLs, file contents beyond the curated state, or runtime logs.
+Untracked filenames are omitted. The committed state is intentionally public;
+never put secrets there. Metadata can still be sensitive, so review before
+sharing. GitHub PR/CI must be checked separately. Update the state at module
+handoff, with evidence and links rather than copied history.
+
+Targeted check: `node --test scripts/tests/project-context.test.mjs`.
+The full local runner and GitHub CI also execute these tests.
