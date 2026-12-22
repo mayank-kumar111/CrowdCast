@@ -2,7 +2,7 @@
 
 const { requeueFailedNotification } = require('../src/services/notificationService');
 
-function createFakeDb({ status = 'failed', exists = true } = {}) {
+function createFakeDb({ status = 'failed', exists = true, review = false, claim = null } = {}) {
   const state = {
     status,
     attempts: 3,
@@ -19,9 +19,9 @@ function createFakeDb({ status = 'failed', exists = true } = {}) {
         return { rows: [] };
       }
 
-      if (normalized.startsWith('SELECT ID, STATUS FROM NOTIFICATIONS')) {
+      if (normalized.startsWith('SELECT ID, STATUS, DELIVERY_REVIEW_REQUIRED, DELIVERY_CLAIM_TOKEN FROM NOTIFICATIONS')) {
         return {
-          rows: exists ? [{ id: params[0], status: state.status }] : [],
+          rows: exists ? [{ id: params[0], status: state.status, delivery_review_required: review, delivery_claim_token: claim }] : [],
         };
       }
 
@@ -107,4 +107,10 @@ describe('Notification requeue service', () => {
     expect(db.state.status).toBe('sent');
     expect(db.state.attempts).toBe(3);
   });
+});
+
+test.each([{review:true},{claim:'active-claim',status:'queued'}])('blocks requeue of unresolved delivery %j', async options => {
+  const db = createFakeDb(options);
+  await expect(requeueFailedNotification(db,55)).resolves.toEqual({reviewRequired:true});
+  expect(db.state.attempts).toBe(3);
 });
