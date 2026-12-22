@@ -124,6 +124,11 @@ export function createPlatformApi(getToken) {
     suspend: (id, signal) => call('post', `/locations/${id}/suspend`, { data: {}, signal }),
     resume: (id, signal) => call('post', `/locations/${id}/resume`, { data: {}, signal }),
     preview: (id, signal) => call('post', `/locations/${id}/invitation-preview`, { data: {}, signal }),
+    providerOperations: (id, params, signal) => call('get', `/locations/${id}/provider-operations`, { params, signal }),
+    provision: (id, signal) => call('post', `/locations/${id}/provision-organization`, { data:{confirm:'create-test-organization'}, signal }),
+    invite: (id, role, email, signal) => call('post', `/locations/${id}/${role === 'admin' ? 'admin' : 'staff'}-invitation`, { data:{email,confirm:'send-test-invitation'}, signal }),
+    reconcile: (id, operationId, providerId, signal) => call('post', `/locations/${id}/provider-operations/${operationId}/reconcile`, { data:providerId?{providerId}:{}, signal }),
+    revoke: (id, operationId, signal) => call('post', `/locations/${id}/provider-operations/${operationId}/revoke`, { data:{confirm:'revoke-test-invitation'}, signal }),
   };
 }
 

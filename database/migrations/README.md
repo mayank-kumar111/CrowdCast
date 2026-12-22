@@ -34,7 +34,7 @@ It contains the current CrowdCast schema so an existing database can be bootstra
 
 ## Runtime requirement
 
-Migration 007 and the current schema require PostgreSQL 15+ (CI uses 16). Verify the target version and rehearse migration before approval. RLS policies are installed but not enabled. Migration 008 adds draft-only organization candidates and platform audit events; it does not activate any venue or alter RLS.
+Migration 007 and the current schema require PostgreSQL 15+ (CI uses 16). Verify the target version and rehearse migration before approval. RLS policies are installed but not enabled. Migration 008 adds draft-only organization candidates and platform audit events; it does not activate any venue or alter RLS. Migration 009 adds durable provider operation claims and audit actions; it makes no network calls or activation changes.
 
 ## Run
 

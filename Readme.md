@@ -376,3 +376,5 @@ guide for targeted execution, optional Git hooks and CI usage.
 [Module 7D platform onboarding](./docs/MODULE7D_PLATFORM_ONBOARDING.md): dedicated
 platform-admin dashboard, draft venue registry, verified organization candidates
 and audit history; no operational activation or real invitations.
+
+[Module 7D.2 controlled Clerk operations](./docs/MODULE7D2_CONTROLLED_CLERK_OPERATIONS.md): disabled-by-default test-instance provisioning, invitation management and durable reconciliation.
