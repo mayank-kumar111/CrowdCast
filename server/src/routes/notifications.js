@@ -25,6 +25,7 @@ router.get(
 );
 
 router.get('/stats', requireAdminAccess, controller.getNotificationStats);
+router.get('/reconciliation', requireAdminAccess, controller.getReconciliation);
 router.get('/health', requireAdminAccess, controller.getNotificationHealth);
 
 router.post(

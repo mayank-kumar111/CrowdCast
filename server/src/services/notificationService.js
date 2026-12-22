@@ -108,6 +108,23 @@ async function getNotificationStats(db, locationId = null) {
   return rows[0];
 }
 
+// Conservative inventory for an operator cutover: attempted-but-unsent rows
+// may be known safe retries or historical unknown outcomes. Never clear flags
+// or infer provider acceptance from a count. This query exposes no recipient data.
+async function getReconciliationSummary(db, locationId = null) {
+  const { rows: [counts] } = await tenantQuery(locationId,
+    `SELECT COUNT(*) FILTER (WHERE delivery_review_required)::int AS review_required,
+       COUNT(*) FILTER (WHERE delivery_claim_token IS NOT NULL AND NOT delivery_review_required)::int AS in_flight,
+       COUNT(*) FILTER (WHERE delivery_claim_token IS NOT NULL AND NOT delivery_review_required
+         AND delivery_claimed_at < NOW() - INTERVAL '15 minutes')::int AS expired_in_flight,
+       COUNT(*) FILTER (WHERE status IN ('queued','failed') AND attempts > 0
+         AND delivery_claim_token IS NULL AND NOT delivery_review_required)::int AS attempted_unclaimed,
+       COUNT(*) FILTER (WHERE status <> 'sent'
+         AND (delivery_review_required OR delivery_claim_token IS NOT NULL OR attempts > 0))::int AS needs_cutover_review
+     FROM notifications WHERE location_id = ${locationScope(1)}`, [locationId], db);
+  return { ...counts, release_clear: false, provider_evidence_required: true };
+}
+
 async function getNotificationOperationalHealth(db, locationId = null) {
   const { rows } = await tenantQuery(locationId,
     `SELECT COUNT(*)::INTEGER AS total,
@@ -214,6 +231,7 @@ module.exports = {
   EVENT_CONFIG,
   queueBookingNotification,
   getNotificationStats,
+  getReconciliationSummary,
   getNotificationOperationalHealth,
   listNotifications,
   requeueFailedNotification,

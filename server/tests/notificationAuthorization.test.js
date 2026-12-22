@@ -7,6 +7,7 @@ jest.mock('@clerk/express', () => ({
 jest.mock('../src/services/notificationService', () => ({
   listNotifications: jest.fn().mockResolvedValue({ notifications: [], pagination: { page: 1, limit: 50, hasNext: false } }),
   getNotificationStats: jest.fn(),
+  getReconciliationSummary: jest.fn().mockResolvedValue({release_clear:false}),
   getNotificationOperationalHealth: jest.fn(),
   requeueFailedNotification: jest.fn(),
 }));
@@ -29,6 +30,7 @@ afterAll(() => {
 const routes = [
   ['get', '/api/notifications'],
   ['get', '/api/notifications/stats'],
+  ['get', '/api/notifications/reconciliation'],
   ['get', '/api/notifications/health'],
   ['post', '/api/notifications/1/requeue'],
 ];
@@ -50,5 +52,9 @@ describe('Notification RBAC (real middleware, mocked Clerk identity)', () => {
     getAuth.mockReturnValue({ isAuthenticated: true, userId: 'test-user', orgId: 'test-org', has: ({ role }) => role === 'org:admin' });
     expect((await request(app).get('/api/notifications')).status).toBe(200);
     expect(service.listNotifications).toHaveBeenCalledTimes(1);
+    const res = await request(app).get('/api/notifications/reconciliation');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(service.getReconciliationSummary).toHaveBeenCalledTimes(1);
   });
 });

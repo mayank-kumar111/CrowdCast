@@ -27,6 +27,11 @@ const getNotificationStats = asyncHandler(async (req, res) => {
   res.json({ success: true, data: stats });
 });
 
+const getReconciliation = asyncHandler(async (req, res) => {
+  const data = await notificationService.getReconciliationSummary(db, req.tenant?.locationId);
+  res.set('Cache-Control', 'no-store').json({ success: true, data });
+});
+
 const getNotificationHealth = asyncHandler(async (req, res) => {
   const queue = await notificationService.getNotificationOperationalHealth(db, req.tenant?.locationId);
   // Read persisted metrics from the dedicated worker process, not this API process.
@@ -83,6 +88,7 @@ const requeueNotification = asyncHandler(async (req, res) => {
 module.exports = {
   listNotifications,
   getNotificationStats,
+  getReconciliation,
   getNotificationHealth,
   requeueNotification,
 };

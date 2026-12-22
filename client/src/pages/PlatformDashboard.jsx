@@ -158,6 +158,11 @@ export default function PlatformDashboard() {
       <Alert type="warning">Activation blocked. This report is read-only.</Alert>
       <ul>{Object.entries(data.readiness.checks).map(([key, passed]) =>
         <li key={key}>{passed ? 'Pass' : 'Check required'} — {key.replaceAll('_', ' ')}</li>)}</ul>
+      {data.readiness.release_evidence && <>
+        <h3>Evidence still required</h3>
+        <ul>{Object.entries(data.readiness.release_evidence).map(([key, state]) =>
+          <li key={key}>{key.replaceAll('_', ' ')} — {state.replaceAll('_', ' ')}</li>)}</ul>
+      </>}
       <h3>Release gates</h3>
       <ul>{data.readiness.blockers.map(blocker => <li key={blocker}>{blocker}</li>)}</ul>
     </section>}

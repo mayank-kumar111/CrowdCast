@@ -61,6 +61,19 @@ and pinned worker batches. Targeted local: 33 backend tests / 5 suites passed;
 frontend lint 9 warnings, no errors; build passed. Disposable PostgreSQL
 integration and migration replay pending CI; no activation.
 
+7E.5: [staging rehearsal and controlled readiness](MODULE7E5_STAGING_READINESS.md).
+User-confirmed Windows full regression for 7E.4 head `53ed174` on 2026-12-22:
+255 backend / 44 suites, 26 ML, 28 script tests (309 passed); 12 migrations and
+replay, frontend build passed; 9 lint warnings, zero errors. PR #54 CI run
+51124527976 passed for that head. 7E.5 adds opt-in bounded legacy forecast
+scheduling, tenant reconciliation inventory, external evidence gates,
+disposable backup/restore rehearsal and expanded isolation/role checks.
+Targeted 7E.5 checks: 18 backend tests / 4 suites, 6 runner script tests,
+frontend lint and build passed. PostgreSQL integration and actual backup/restore
+await disposable CI/local verification.
+Hosted staging, provider reconciliation, real accuracy and activation approval
+remain outstanding; no production change.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions

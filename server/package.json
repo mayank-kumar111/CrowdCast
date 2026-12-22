@@ -10,6 +10,7 @@
     "dev": "node --watch server.js",
     "start": "node server.js",
     "worker": "node src/workers/notificationWorker.js",
+    "forecast-worker": "node src/workers/forecastScheduler.js",
     "migrate": "node src/db/migrate.js",
     "test": "jest --runInBand --forceExit",
     "test:watch": "jest --watch"

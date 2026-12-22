@@ -269,3 +269,6 @@ usage; this workflow has no LLM API calls.
 See [ADR 0001](adr/0001-safe-local-first-ci.md) and
 [AI task template](AI_TASK_TEMPLATE.md). Savings depend on actual runs and
 cache hits; no measured billing reduction is claimed.
+
+For the optional disposable backup/restore check and 7E.5 release evidence, see
+[staging rehearsal](MODULE7E5_STAGING_READINESS.md).

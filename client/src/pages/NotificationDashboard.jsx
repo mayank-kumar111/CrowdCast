@@ -55,6 +55,7 @@ export default function NotificationDashboard() {
   const [page, setPage] = useState(1);
   const [refreshVersion, setRefreshVersion] = useState(0);
   const [stats, setStats] = useState(null);
+  const [reconciliation, setReconciliation] = useState(null);
   const [result, setResult] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [requeueingId, setRequeueingId] = useState(null);
@@ -82,16 +83,18 @@ export default function NotificationDashboard() {
       setRefreshing(true);
       setError('');
       try {
-        const [statsResponse, listResponse] = await Promise.all([
+        const [statsResponse, listResponse, reconciliationResponse] = await Promise.all([
           notificationsApi.getStats(signal),
           notificationsApi.list({
             status: status || undefined, limit: PAGE_SIZE, page,
             providerMessageId: providerMessageId || undefined, signal,
           }),
+          notificationsApi.getReconciliation(signal),
         ]);
         if (signal.aborted) return;
         const rows = listResponse.data || [];
         setStats(statsResponse.data);
+        setReconciliation(reconciliationResponse.data);
         if (!rows.length && page > 1) {
           setPage(page - 1);
           return;
@@ -103,6 +106,7 @@ export default function NotificationDashboard() {
           if (err.status === 401 || err.status === 403) {
             setResult(null);
             setStats(null);
+            setReconciliation(null);
           }
         }
       } finally {
@@ -232,6 +236,13 @@ export default function NotificationDashboard() {
               <MetricCard label="Sent" value={stats?.sent ?? '—'} helper="Provider accepted" />
               <MetricCard label="Failed" value={stats?.failed ?? '—'} helper="Retry limit or delivery review" />
             </section>
+
+            {reconciliation && <section className="notification-warning">
+              <strong>Delivery cutover review: {reconciliation.needs_cutover_review} records</strong>
+              <span>{reconciliation.review_required} quarantined · {reconciliation.in_flight} in flight
+                · {reconciliation.expired_in_flight} expired in flight · {reconciliation.attempted_unclaimed} attempted but unclaimed.</span>
+              <span>Read-only inventory. Confirm provider outcomes before cutover; zero records is not release approval.</span>
+            </section>}
 
             {failedNotifications.length ? (
               <section className="notification-warning">
