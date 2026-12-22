@@ -68,9 +68,12 @@ replay, frontend build passed; 9 lint warnings, zero errors. PR #54 CI run
 51124527976 passed for that head. 7E.5 adds opt-in bounded legacy forecast
 scheduling, tenant reconciliation inventory, external evidence gates,
 disposable backup/restore rehearsal and expanded isolation/role checks.
-Targeted 7E.5 checks: 18 backend tests / 4 suites, 6 runner script tests,
-frontend lint and build passed. PostgreSQL integration and actual backup/restore
-await disposable CI/local verification.
+User-confirmed Windows full regression for 7E.5 head `bae9913` on 2026-12-22:
+260 backend / 45 suites, 26 ML, 29 script tests (315 passed); PostgreSQL
+16.16, Python 3.13.5, all 12 migrations and replay, disposable backup/restore
+(marker and migration ledger verified), restored database migration replay,
+frontend build passed; 9 lint warnings, zero errors. PR #54 CI run
+51127403212 passed for that head. Evidence is local/synthetic, not hosted staging.
 Hosted staging, provider reconciliation, real accuracy and activation approval
 remain outstanding; no production change.
 
