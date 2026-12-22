@@ -62,11 +62,23 @@ class TenantSqlTests(unittest.TestCase):
                 "ml.scripts.build_dataset.psycopg2.connect", return_value=self.connection
             ):
                 rows = build_dataset(Path(directory) / "dataset.csv")
+            self.assertEqual(rows["location_id"].tolist(), ["9007199254740993"])
             self.assertEqual(rows["slot_id"].tolist(), [101])
             self.assertEqual(rows["booking_count"].tolist(), [1])
             self.assertEqual(rows["booked_visitors"].tolist(), [2])
             self.assertEqual(rows["entry_visitors"].tolist(), [2])
             self.assertEqual(rows["target_visitors"].tolist(), [2])
+
+    def test_offline_draft_dataset_is_isolated(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with patch.dict(os.environ, {"DATABASE_URL": TEST_DATABASE_URL}), patch(
+                "ml.scripts.build_dataset.psycopg2.connect", return_value=self.connection
+            ):
+                rows = build_dataset(Path(directory) / "draft.csv", "9007199254740995")
+            self.assertEqual(rows["location_id"].tolist(), ["9007199254740995"])
+            self.assertEqual(rows["slot_id"].tolist(), [201])
+            self.assertEqual(rows["booked_visitors"].tolist(), [70])
+            self.assertEqual(rows["entry_visitors"].tolist(), [70])
 
     def test_peak_forecast_returns_only_legacy_slot_and_features(self):
         with tempfile.TemporaryDirectory() as directory:

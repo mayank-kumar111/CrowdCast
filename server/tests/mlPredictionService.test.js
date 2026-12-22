@@ -165,6 +165,24 @@ describe('ML prediction service client', () => {
     );
   });
 
+
+  test('scoped predictions require the same lossless location in the response', async () => {
+    const location_id = '9007199254740993';
+    const features = { location_id, capacity: 20, booked_visitors: 2 };
+    global.fetch.mockResolvedValueOnce({ok: true, json: async () => ({location_id: '9007199254740995'})});
+    await expect(requestPrediction(features)).rejects.toMatchObject({statusCode: 503});
+    expect(JSON.parse(global.fetch.mock.calls[0][1].body)).toEqual(features);
+  });
+
+  test('scoped peak forecasts cannot accept an unscoped legacy response', async () => {
+    const locationId = '9007199254740993';
+    global.fetch.mockResolvedValueOnce({ok: true, json: async () => ({available: false})});
+    await expect(requestPeakPeriods({locationId})).rejects.toMatchObject({statusCode: 503});
+    expect(global.fetch.mock.calls[0][0]).toContain('location_id=' + locationId);
+    global.fetch.mockResolvedValueOnce({ok: true, json: async () => ({location_id: locationId, available: false})});
+    await expect(requestPeakPeriods({locationId})).resolves.toMatchObject({location_id: locationId});
+  });
+
   test('maps peak-period network failures to a safe service error', async () => {
     global.fetch.mockRejectedValueOnce(new Error('postgresql://user:secret@private-db/test'));
 

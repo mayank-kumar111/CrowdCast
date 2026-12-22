@@ -39,4 +39,31 @@ Only rows with `target_source=observed` are used for model fitting or evaluation
 
 ## Peak-period forecasts
 
-The authenticated `GET /peak-periods` endpoint ranks slots in the next seven days by predicted attendance. It returns `available: false` until there are at least 30 observed training rows and the Random Forest's chronological-holdout MAE is lower than the booked-visitors baseline. When a model is not sufficiently evaluated, the endpoint explains why it is unavailable instead of displaying unverified peak forecasts. Requests can optionally specify a date and a `limit` from 1 to 20; send `X-ML-API-Key` when `ML_API_KEY` is configured.
+The authenticated `GET /peak-periods` endpoint ranks slots in the next seven days by predicted attendance. It returns `available: false` until there are at least 30 observed training rows and the Random Forest's chronological-holdout MAE is lower than the booked-visitors baseline. When a model is not sufficiently evaluated, the endpoint explains why it is unavailable instead of displaying unverified peak forecasts. Requests can optionally specify a date and a `limit` from 1 to 20; send `X-ML-API-Key` matching the configured `ML_API_KEY`. Both prediction endpoints require it; health remains public.
+
+## Module 7E.3: offline per-location rehearsal
+
+Use only an approved isolated database and local trusted artifacts. The same commands
+work in PowerShell and Bash (replace the example ID with the disposable fixture ID).
+For the existing legacy venue, the default runtime pipeline still refreshes its
+identity-tagged model; old untagged artifacts are not served and are retrained at startup.
+
+```shell
+python ml/scripts/build_dataset.py --location-id 9007199254740995 --output ml/data/venue-b.csv
+python ml/scripts/train_model.py --location-id 9007199254740995 --dataset ml/data/venue-b.csv
+python ml/scripts/predict.py --location-id 9007199254740995 --capacity 100 --booking-count 5 --booked-visitors 20 --day-of-week 2 --slot-hour 10
+```
+
+Scoped CSVs carry lossless registry IDs; mixed/mismatched datasets are rejected.
+Artifacts and evaluation metadata live under `ml/models/locations/<id>/`; no
+foreign-artifact fallback. Only load locally generated joblib artifacts. Scoped training
+excludes today's and future outcomes using the UTC calendar date. Retrospective booking
+features are not historical point-in-time snapshots; holdout results are not a guarantee
+of live prediction accuracy. Sparse models are labeled unvalidated; peak ranking remains
+withheld unless the minimum observed history and baseline comparison pass.
+
+Node obtains the location from its transaction, transmits it to the key-authenticated
+ML service, and rejects missing or mismatched response IDs. The Python service verifies
+the operational registry and the artifact's embedded identity; draft models can be
+rehearsed offline only. No draft location can be served or activated through this module.
+Set the same private `ML_API_KEY` in both services locally, without committing it.

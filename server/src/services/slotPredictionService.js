@@ -13,6 +13,7 @@ async function getSlotPrediction(slotId, locationId = null) {
   const { rows } = await tenantQuery(locationId,
     `SELECT
        s.id,
+       s.location_id::text AS location_id,
        s.date,
        s.start_time,
        s.end_time,
@@ -47,7 +48,7 @@ async function getSlotPrediction(slotId, locationId = null) {
     slot_hour: Number(slot.slot_hour),
   };
 
-  const prediction = await requestPrediction(features);
+  const prediction = await requestPrediction({ ...features, location_id: slot.location_id });
 
   return {
     slot_id: Number(slot.id),
@@ -58,6 +59,9 @@ async function getSlotPrediction(slotId, locationId = null) {
     predicted_visitors: Number(prediction.predicted_visitors),
     predicted_occupancy_percent: Number(prediction.predicted_occupancy_percent),
     crowd_level: prediction.crowd_level,
+    forecast_source: prediction.forecast_source,
+    training_rows: prediction.training_rows,
+    evaluation_status: prediction.evaluation_status,
     booked_occupancy_percent: Number(
       ((features.booked_visitors / features.capacity) * 100).toFixed(2)
     ),
@@ -77,7 +81,7 @@ async function getPeakPeriods({ date, limit = 5, locationId = null } = {}) {
     error.statusCode = 503;
     throw error;
   }
-  return requestPeakPeriods({ date, limit });
+  return requestPeakPeriods({ date, limit, locationId: rows[0].id });
 }
 
 module.exports = { getSlotPrediction, getPeakPeriods };

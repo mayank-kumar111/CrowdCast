@@ -29,15 +29,15 @@ class PeakPeriodApiTests(unittest.TestCase):
             "peak_periods": [],
         }
         with patch.dict(os.environ, {"ML_API_KEY": "correct-test-key"}):
-            with patch.object(api, "get_peak_period_predictions", return_value=payload) as get_peaks:
+            with patch.object(api, "_scoped_model", return_value=("1", "test-model")), patch.object(api, "get_peak_period_predictions", return_value=payload) as get_peaks:
                 result = api.peak_periods(
                     target_date=None,
                     limit=5,
                     x_ml_api_key="correct-test-key",
                 )
 
-        self.assertEqual(result, payload)
-        get_peaks.assert_called_once_with(target_date=None, limit=5)
+        self.assertEqual(result, {**payload, "location_id": "1"})
+        get_peaks.assert_called_once_with(target_date=None, limit=5, location_id="1", scoped_model="test-model")
 
 
 if __name__ == "__main__":

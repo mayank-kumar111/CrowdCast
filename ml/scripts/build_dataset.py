@@ -19,7 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 # Preserve the documented direct script invocation as well as module imports.
 if __package__ in (None, ""):
     sys.path.insert(0, str(PROJECT_ROOT))
-from ml.tenant_scope import bind_legacy_tenant
+from ml.tenant_scope import bind_legacy_tenant, bind_tenant, validate_location_id
 
 load_dotenv(PROJECT_ROOT / "server" / ".env")
 
@@ -38,7 +38,7 @@ WITH slot_bookings AS (
         )::INTEGER AS booked_visitors
     FROM slots s
     LEFT JOIN bookings b ON b.slot_id = s.id AND b.location_id = s.location_id
-    JOIN locations l ON l.id = s.location_id AND l.slug = 'science-express' AND l.status = 'legacy'
+    WHERE s.location_id = NULLIF(current_setting('crowdcast.location_id', true), '')::bigint
     GROUP BY s.id, s.date, s.start_time, s.end_time, s.capacity
 ),
 slot_entries AS (
@@ -49,8 +49,8 @@ slot_entries AS (
     FROM bookings b
     LEFT JOIN visit_events e ON e.booking_id = b.id AND e.location_id = b.location_id
     JOIN slots s ON s.id = b.slot_id AND s.location_id = b.location_id
-    JOIN locations l ON l.id = b.location_id AND l.slug = 'science-express' AND l.status = 'legacy'
-    WHERE b.status <> 'cancelled'
+    WHERE b.location_id = NULLIF(current_setting('crowdcast.location_id', true), '')::bigint
+      AND b.status <> 'cancelled'
     GROUP BY b.slot_id
 )
 SELECT
@@ -77,7 +77,7 @@ ORDER BY sb.slot_date, sb.start_time, sb.slot_id;
 """
 
 
-def build_dataset(output_path: Path) -> pd.DataFrame:
+def build_dataset(output_path: Path, location_id: str | None = None) -> pd.DataFrame:
     database_url = os.getenv("DATABASE_URL")
     if not database_url:
         raise RuntimeError(
@@ -85,8 +85,11 @@ def build_dataset(output_path: Path) -> pd.DataFrame:
         )
 
     with psycopg2.connect(database_url) as connection:
-        bind_legacy_tenant(connection)
+        resolved = (bind_legacy_tenant(connection) if location_id is None
+                    else bind_tenant(connection, location_id, offline=True))
         dataframe = pd.read_sql_query(QUERY, connection)
+
+    dataframe.insert(0, "location_id", resolved)
 
     dataframe["slot_date"] = pd.to_datetime(dataframe["slot_date"])
     dataframe["day_of_week"] = dataframe["slot_date"].dt.dayofweek
@@ -113,12 +116,17 @@ def main() -> None:
         default=str(PROJECT_ROOT / "ml" / "data" / "visitor_flow_dataset.csv"),
         help="CSV output path",
     )
+    parser.add_argument("--location-id", help="Offline registry ID; requires a separate output path.")
     args = parser.parse_args()
+    if args.location_id is not None:
+        validate_location_id(args.location_id)
+        if Path(args.output).resolve() == (PROJECT_ROOT / "ml/data/visitor_flow_dataset.csv").resolve():
+            parser.error("--location-id requires a separate --output path")
 
     output_path = Path(args.output)
     output_path.parent.mkdir(parents=True, exist_ok=True)
 
-    dataframe = build_dataset(output_path)
+    dataframe = build_dataset(output_path, args.location_id)
     print(f"Dataset written to: {output_path}")
     print(f"Rows: {len(dataframe)}")
     if dataframe.empty:

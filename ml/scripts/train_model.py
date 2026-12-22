@@ -9,6 +9,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
 
 import joblib
@@ -17,6 +18,11 @@ from sklearn.ensemble import RandomForestRegressor
 from sklearn.metrics import mean_absolute_error, mean_squared_error, r2_score
 
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
+if __package__ in (None, ""):
+    sys.path.insert(0, str(PROJECT_ROOT))
+from ml.tenant_scope import validate_location_id
+from ml.scripts.predict import location_model_path
+
 DEFAULT_DATASET = PROJECT_ROOT / "ml" / "data" / "visitor_flow_dataset.csv"
 DEFAULT_MODEL = PROJECT_ROOT / "ml" / "models" / "visitor_flow_model.joblib"
 DEFAULT_METADATA = PROJECT_ROOT / "ml" / "models" / "model_metadata.json"
@@ -101,13 +107,23 @@ def _evaluation_metadata(observed: pd.DataFrame) -> tuple[dict | None, str]:
     )
 
 
-def train_model(dataset_path: Path, model_path: Path, metadata_path: Path) -> None:
+def train_model(dataset_path: Path, model_path: Path, metadata_path: Path, location_id: str | None = None) -> None:
     if not dataset_path.exists():
         raise FileNotFoundError(
             f"Dataset not found: {dataset_path}. Run build_dataset.py first."
         )
 
-    dataframe = pd.read_csv(dataset_path)
+    dataframe = pd.read_csv(dataset_path, dtype={"location_id": str})
+    if "location_id" in dataframe.columns:
+        locations = dataframe["location_id"].unique().tolist()
+        if len(locations) != 1:
+            raise ValueError("Training requires exactly one location.")
+        resolved = validate_location_id(locations[0])
+        if location_id is not None and resolved != validate_location_id(location_id):
+            raise ValueError("Training dataset location mismatch.")
+        location_id = resolved
+    elif location_id is not None:
+        raise ValueError("Scoped training requires a location-labeled dataset.")
     missing_columns = [
         column
         for column in FEATURE_COLUMNS + [TARGET_COLUMN, "target_source"]
@@ -117,6 +133,9 @@ def train_model(dataset_path: Path, model_path: Path, metadata_path: Path) -> No
         raise ValueError(f"Dataset is missing columns: {', '.join(missing_columns)}")
 
     observed = dataframe[dataframe["target_source"] == "observed"].copy()
+    if location_id is not None:
+        # Only completed calendar days; today's slots can still be in progress.
+        observed = observed[pd.to_datetime(observed["slot_date"]).dt.date < pd.Timestamp.now(tz="UTC").date()]
     if observed.empty:
         raise ValueError("No observed visit-event rows are available for training.")
 
@@ -141,11 +160,6 @@ def train_model(dataset_path: Path, model_path: Path, metadata_path: Path) -> No
     # The deployment artifact is refit on all observed outcomes only. Fallback
     # booking targets are never treated as observed attendance.
     model.fit(X, y)
-
-    model_path.parent.mkdir(parents=True, exist_ok=True)
-    temporary_model = model_path.with_name(f".{model_path.name}.{os.getpid()}.tmp")
-    joblib.dump(model, temporary_model)
-    temporary_model.replace(model_path)
 
     peak_enabled = bool(
         len(observed) >= MIN_PEAK_PREDICTION_ROWS
@@ -177,6 +191,14 @@ def train_model(dataset_path: Path, model_path: Path, metadata_path: Path) -> No
         },
         "random_state": 42,
     }
+    if location_id is not None:
+        metadata["location_id"] = location_id
+        model.crowdcast_metadata_ = metadata
+    model_path.parent.mkdir(parents=True, exist_ok=True)
+    temporary_model = model_path.with_name(f".{model_path.name}.{os.getpid()}.tmp")
+    joblib.dump(model, temporary_model)
+    temporary_model.replace(model_path)
+
     metadata_path.parent.mkdir(parents=True, exist_ok=True)
     temporary_metadata = metadata_path.with_name(
         f".{metadata_path.name}.{os.getpid()}.tmp"
@@ -195,9 +217,15 @@ def main() -> None:
     parser.add_argument("--dataset", default=str(DEFAULT_DATASET))
     parser.add_argument("--model", default=str(DEFAULT_MODEL))
     parser.add_argument("--metadata", default=str(DEFAULT_METADATA))
+    parser.add_argument("--location-id", help="Offline scope; output is isolated under ml/models/locations.")
     args = parser.parse_args()
-
-    train_model(Path(args.dataset), Path(args.model), Path(args.metadata))
+    if args.location_id is not None:
+        location_id = validate_location_id(args.location_id)
+        model_path = location_model_path(location_id)
+        train_model(Path(args.dataset), model_path,
+                    model_path.with_name(DEFAULT_METADATA.name), location_id)
+    else:
+        train_model(Path(args.dataset), Path(args.model), Path(args.metadata))
 
 
 if __name__ == "__main__":

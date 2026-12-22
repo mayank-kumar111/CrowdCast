@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-22; baseline main `0575685`, PR #51 merged. Confirm current
+As of 2026-12-22; baseline main `5fe8bc9`, PR #52 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -44,7 +44,14 @@ Node operational and Python legacy reads now bind context within transactions.
 Role template is review-only. PR #51 CI passed: 242 backend tests / 42 suites,
 21 ML, 28 script tests, 10 migrations and replay; frontend build passed, 13 lint warnings.
 
-7E.2: [public venue directory and booking](MODULE7E2_PUBLIC_VENUES.md); migration 011 gates discovery to legacy Science Express. No new activation. Next: venue-aware delivery, scanning and ML verification.
+7E.2: [public venue directory and booking](MODULE7E2_PUBLIC_VENUES.md); migration 011 gates discovery to legacy Science Express. No new activation. PR #52 CI passed (247 backend / 43 suites, 21 ML, 28 scripts, 11 migrations and replay, frontend build passed). No new activation.
+
+7E.3: [tenant-aware forecasting and offline model rehearsal](../ml/scripts/README.md#module-7e3-offline-per-location-rehearsal).
+Tenant-labeled training, identity-bound artifacts, scoped internal requests and
+unvalidated forecast labels. Targeted local checks: 17 backend tests passed;
+23 ML tests passed, 3 disposable PostgreSQL checks skipped; frontend lint/build
+passed. Full regression and PR CI remain required. Draft inference remains blocked; next: isolated
+runtime delivery/scanning and end-to-end staging verification.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
