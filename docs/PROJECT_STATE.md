@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-22; baseline main `9cdea96`, PR #46 merged. Confirm current
+As of 2026-12-22; baseline main `e19615d`, PR #47 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -15,7 +15,7 @@ branch, PRs and CI before edits; this document is not live status.
   run 51013084983 passed.
 - Phase 2: changed-area tests, committed path index, local health report,
   opt-in hook, PR/prompt templates and [workflow ADR](adr/0001-safe-local-first-ci.md).
-  Verify the Phase 2 PR and CI before treating it as merged.
+  PR #47 CI run 51016163333 passed.
 
 ## Last verified baseline
 - User's Windows report on 2026-12-22 (lockfiles `39fd5f8`): 205 backend
@@ -29,10 +29,11 @@ branch, PRs and CI before edits; this document is not live status.
   not claims about later commits.
 
 ## Next
-Module 7D — Super Admin dashboard and safe organization management. Reuse
-platform authorization and registry; inspect existing routes and review
-Clerk integration before implementing binding/invitations; require audit
-events and separate approval before real provider operations.
+Module 7D: [staged platform onboarding](MODULE7D_PLATFORM_ONBOARDING.md) adds
+platform dashboard, migration 008, verified candidates, audit, suspension and
+non-delivering staff invitation preview. Verify PR/CI before treating as merged.
+Next: provider operations and 7E release gates only after explicit approval;
+no live organization creation, invitations, operational binding or activation.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:

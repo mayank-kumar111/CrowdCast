@@ -4,6 +4,7 @@ import Header from './components/layout/Header';
 import Footer from './components/layout/Footer';
 import ProtectedRoute from './components/auth/ProtectedRoute';
 import AdminRoute from './components/auth/AdminRoute';
+import { PlatformAccessProvider, PlatformRoute } from './components/auth/PlatformAccess';
 
 // Route-level lazy loading keeps page-specific dependencies out of the initial bundle.
 // In particular, the camera scanner's QR decoding code is loaded only when needed.
@@ -19,6 +20,7 @@ const PredictionDashboard = lazy(() => import('./pages/PredictionDashboard.jsx')
 const Login = lazy(() => import('./pages/Login.jsx'));
 const StaffDashboard = lazy(() => import('./pages/StaffDashboard.jsx'));
 const AnalyticsDashboard = lazy(() => import('./pages/AnalyticsDashboard.jsx'));
+const PlatformDashboard = lazy(() => import('./pages/PlatformDashboard.jsx'));
 const NotificationDashboard = lazy(() => import('./pages/NotificationDashboard.jsx'));
 
 function RouteLoading() {
@@ -62,28 +64,31 @@ function NotFound() {
 export default function App() {
   return (
     <BrowserRouter>
-      <div className="page-shell">
-        <Header />
-        <Suspense fallback={<RouteLoading />}>
-          <Routes>
-            <Route path="/" element={<Home />} />
-            <Route path="/slots" element={<SlotBrowser />} />
-            <Route path="/slots/manage" element={<AdminRoute><SlotManage /></AdminRoute>} />
-            <Route path="/register" element={<VisitorRegistration />} />
-            <Route path="/school-register" element={<SchoolRegistration />} />
-            <Route path="/my-booking" element={<BookingLookup />} />
-            <Route path="/ticket/:confirmationCode" element={<TicketView />} />
-            <Route path="/login" element={<Login />} />
-            <Route path="/staff/dashboard" element={<ProtectedRoute><StaffDashboard /></ProtectedRoute>} />
-            <Route path="/staff/scanner" element={<ProtectedRoute><EntryExitScanner /></ProtectedRoute>} />
-            <Route path="/staff/predictions" element={<ProtectedRoute><PredictionDashboard /></ProtectedRoute>} />
-            <Route path="/admin/analytics" element={<AdminRoute><AnalyticsDashboard /></AdminRoute>} />
-            <Route path="/admin/notifications" element={<AdminRoute><NotificationDashboard /></AdminRoute>} />
-            <Route path="*" element={<NotFound />} />
-          </Routes>
-        </Suspense>
-        <Footer />
-      </div>
+      <PlatformAccessProvider>
+        <div className="page-shell">
+          <Header />
+          <Suspense fallback={<RouteLoading />}>
+            <Routes>
+              <Route path="/" element={<Home />} />
+              <Route path="/slots" element={<SlotBrowser />} />
+              <Route path="/slots/manage" element={<AdminRoute><SlotManage /></AdminRoute>} />
+              <Route path="/register" element={<VisitorRegistration />} />
+              <Route path="/school-register" element={<SchoolRegistration />} />
+              <Route path="/my-booking" element={<BookingLookup />} />
+              <Route path="/ticket/:confirmationCode" element={<TicketView />} />
+              <Route path="/login" element={<Login />} />
+              <Route path="/staff/dashboard" element={<ProtectedRoute><StaffDashboard /></ProtectedRoute>} />
+              <Route path="/staff/scanner" element={<ProtectedRoute><EntryExitScanner /></ProtectedRoute>} />
+              <Route path="/staff/predictions" element={<ProtectedRoute><PredictionDashboard /></ProtectedRoute>} />
+              <Route path="/admin/analytics" element={<AdminRoute><AnalyticsDashboard /></AdminRoute>} />
+              <Route path="/admin/notifications" element={<AdminRoute><NotificationDashboard /></AdminRoute>} />
+              <Route path="/platform" element={<PlatformRoute><PlatformDashboard /></PlatformRoute>} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+          <Footer />
+        </div>
+      </PlatformAccessProvider>
     </BrowserRouter>
   );
 }

@@ -15,7 +15,7 @@ const api = axios.create({
 });
 
 api.interceptors.request.use(async (config) => {
-  if (getAuthToken) {
+  if (!config.platformScoped && getAuthToken) {
     const token = await getAuthToken();
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
@@ -103,5 +103,28 @@ export const notificationsApi = {
   getStats: (signal) => api.get('/notifications/stats', { signal }),
   requeue: (notificationId) => api.post(`/notifications/${notificationId}/requeue`),
 };
+
+// Platform calls bind to the current Clerk session explicitly. Never fall back
+// to the mutable global token getter if the scoped token is missing.
+export function createPlatformApi(getToken) {
+  async function call(method, url, { data, params, signal } = {}) {
+    const token = await getToken();
+    if (signal?.aborted) throw new Error('Request canceled.');
+    if (!token) throw Object.assign(new Error('Authentication required.'), { status: 401 });
+    return api.request({ method, url: '/platform' + url, data, params, signal,
+      platformScoped: true, headers: { Authorization: `Bearer ${token}` } });
+  }
+  return {
+    me: signal => call('get', '/me', { signal }),
+    summary: signal => call('get', '/summary', { signal }),
+    locations: (params, signal) => call('get', '/locations', { params, signal }),
+    audit: (params, signal) => call('get', '/audit', { params, signal }),
+    create: (data, signal) => call('post', '/locations', { data, signal }),
+    verify: (id, organizationId, signal) => call('post', `/locations/${id}/organization`, { data: { organizationId }, signal }),
+    suspend: (id, signal) => call('post', `/locations/${id}/suspend`, { data: {}, signal }),
+    resume: (id, signal) => call('post', `/locations/${id}/resume`, { data: {}, signal }),
+    preview: (id, signal) => call('post', `/locations/${id}/invitation-preview`, { data: {}, signal }),
+  };
+}
 
 export default api;

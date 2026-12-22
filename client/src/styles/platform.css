@@ -1,0 +1,11 @@
+.platform-dashboard { display: grid; gap: var(--space-5); }
+.platform-columns { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: var(--space-5); align-items: start; }
+.platform-panel { display: grid; gap: var(--space-4); min-width: 0; }
+.platform-panel h2 { font-size: var(--text-lg); }
+.platform-form { display: grid; gap: var(--space-3); }
+.platform-pager, .platform-section-title, .platform-actions { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); flex-wrap: wrap; }
+.platform-actions { justify-content: flex-start; }
+.platform-secondary { display: block; color: var(--color-text-muted); overflow-wrap: anywhere; }
+.platform-id { overflow-wrap: anywhere; font-family: monospace; }
+.platform-panel .data-table th, .platform-panel .data-table td { white-space: normal; }
+@media (max-width: 900px) { .platform-columns { grid-template-columns: minmax(0, 1fr); } }
