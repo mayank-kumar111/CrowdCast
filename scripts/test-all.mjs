@@ -152,7 +152,7 @@ async function main() {
     run('ML tests', '.', process.env.CROWDCAST_TEST_PYTHON || (windows ? 'python' : 'python3'), ['-m','unittest','discover','-s','ml/tests','-p','test_*.py','-v'], dbUrls.ml);
     run('Frontend lint', 'client', 'npm', ['run','lint'], dbUrls.backend);
     run('Frontend build', 'client', 'npm', ['run','build'], dbUrls.backend);
-    run('Script tests', '.', process.execPath, ['--test','scripts/tests/render-deployment-smoke-test.test.mjs','scripts/tests/booking-capacity-load-test.test.mjs','scripts/tests/local-test-runner.test.mjs'], dbUrls.backend);
+    run('Script tests', '.', process.execPath, ['--test','scripts/tests/render-deployment-smoke-test.test.mjs','scripts/tests/booking-capacity-load-test.test.mjs','scripts/tests/local-test-runner.test.mjs','scripts/tests/project-context.test.mjs'], dbUrls.backend);
   } catch (err) {
     // Connection/child error messages can contain credentials; do not print them.
     record('Runner', false, err.message?.startsWith('Only numeric') || err.message?.startsWith('Set CROWDCAST') ||
