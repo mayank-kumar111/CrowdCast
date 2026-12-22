@@ -41,3 +41,6 @@ venv/
 # ML datasets / generated artifacts
 ml/data/*.csv
 ml/models/
+
+# Local test reports (may contain diagnostic logs)
+.local-test-results/

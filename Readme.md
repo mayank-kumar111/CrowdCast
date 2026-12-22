@@ -383,3 +383,7 @@ merge
 ~~~
 
 Do not treat a green unit-test suite as proof of production readiness. External providers, database behavior, security configuration, and operational failure modes must be verified separately.
+
+## Local regression tests
+
+Run the full suite locally on Windows or Linux using the [local testing guide](./docs/LOCAL_TESTING_GUIDE.md). The runner uses disposable local PostgreSQL databases and produces a compact, gitignored report.

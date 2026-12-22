@@ -161,3 +161,6 @@ jobs:
 
       - name: Test guarded booking capacity load runner
         run: node --test scripts/tests/booking-capacity-load-test.test.mjs
+
+      - name: Test local runner safety and reporting
+        run: node --test scripts/tests/local-test-runner.test.mjs
