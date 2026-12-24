@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { BrowserQRCodeReader } from '@zxing/browser';
-import { visitEventsApi, ticketsApi } from '../api';
+import { visitEventsApi } from '../api';
 import { ErrorState, LoadingState } from '../components/ui/States';
 import Alert from '../components/ui/Alert';
 
@@ -17,14 +17,14 @@ function occupancyLabel(percent) {
   return 'Available';
 }
 
-function extractConfirmationCode(rawValue) {
+function extractTicket(rawValue) {
   try {
     const url = new URL(rawValue);
-    const match = url.pathname.match(/\/ticket\/([^/]+)\/?$/i);
-    if (match?.[1]) return decodeURIComponent(match[1]).toUpperCase();
+    const match = url.pathname.match(/^\/(?:venues\/([a-z0-9-]+)\/)?ticket\/([A-Z0-9]{6,30})\/?$/i);
+    if (match) return { confirmation_code: match[2].toUpperCase(), ...(match[1] && { venue_slug: match[1].toLowerCase() }) };
   } catch {}
   const value = rawValue.trim();
-  return /^[A-Z0-9]{6,30}$/i.test(value) ? value.toUpperCase() : null;
+  return /^[A-Z0-9]{6,30}$/i.test(value) ? { confirmation_code: value.toUpperCase() } : null;
 }
 
 export default function EntryExitScanner() {
@@ -101,24 +101,29 @@ export default function EntryExitScanner() {
   useEffect(() => () => stopScanner(), [stopScanner]);
 
   const hydrateTicketFromQr = useCallback(async (rawValue) => {
-    const confirmationCode = extractConfirmationCode(rawValue);
-    if (!confirmationCode) {
+    // A failed scan must not leave a previously verified booking selected.
+    setBookingRef('');
+    setScannedCode(null);
+    setHistory(null);
+    setMessage(null);
+    const ticketInput = extractTicket(rawValue);
+    if (!ticketInput) {
       scanHandledRef.current = false;
       setScannerError('The QR code is not a valid Science Express ticket.');
       return;
     }
 
-    setScannedCode(confirmationCode);
     setScannerError(null);
 
     try {
-      const response = await ticketsApi.get(confirmationCode);
+      const response = await visitEventsApi.verifyTicket(ticketInput);
       const ticket = response.data;
       const normalizedRef = ticket.booking_ref?.trim().toUpperCase();
       if (!normalizedRef) throw new Error('The scanned ticket does not contain a booking reference.');
 
       setBookingRef(normalizedRef);
-      setMessage({ type: 'success', text: `Ticket verified for ${ticket.visitor_name || ticket.school_coordinator || 'visitor'} (${ticket.visitor_count} visitors).` });
+      setScannedCode(ticketInput.confirmation_code);
+      setMessage({ type: 'success', text: `Ticket verified (${ticket.visitor_count} visitors).` });
       await loadHistory(normalizedRef);
       stopScanner();
     } catch (error) {
@@ -195,7 +200,7 @@ export default function EntryExitScanner() {
     setSubmitting(true);
     setMessage(null);
     try {
-      const response = await visitEventsApi.record({ booking_ref: normalizedRef, event_type: eventType, source });
+      const response = await visitEventsApi.record({ booking_ref: normalizedRef, ...(scannedCode && { confirmation_code: scannedCode }), event_type: eventType, source });
       setMessage({ type: 'success', text: `${eventType === 'entry' ? 'Entry' : 'Exit'} recorded successfully for ${normalizedRef}.` });
       setHistory(response.data);
       await loadCrowd();
@@ -239,7 +244,7 @@ export default function EntryExitScanner() {
 
         <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(280px, 360px)', gap: 'var(--space-6)', marginTop: 'var(--space-6)' }}>
           <section className="card"><div className="card__header"><h2 className="card__title">Record visit event</h2><p className="muted">Scan first or enter the booking reference manually.</p></div><form onSubmit={handleSubmit} style={{ display: 'grid', gap: 'var(--space-5)' }}>
-            <div className="form-field"><label className="form-label" htmlFor="booking-ref">Booking reference <span className="form-label__required">*</span></label><input id="booking-ref" className="form-input" value={bookingRef} onChange={(event) => setBookingRef(event.target.value)} placeholder="e.g. SE-260906-A123" autoCapitalize="characters" autoComplete="off" spellCheck="false" /><span className="form-hint">A successful QR scan fills this automatically.</span></div>
+            <div className="form-field"><label className="form-label" htmlFor="booking-ref">Booking reference <span className="form-label__required">*</span></label><input id="booking-ref" className="form-input" value={bookingRef} onChange={(event) => { setBookingRef(event.target.value); setScannedCode(null); }} placeholder="e.g. SE-260906-A123" autoCapitalize="characters" autoComplete="off" spellCheck="false" /><span className="form-hint">A successful QR scan fills this automatically.</span></div>
             <div className="form-field"><span className="form-label">Event type</span><div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 'var(--space-2)' }}><button type="button" className={`btn ${eventType === 'entry' ? 'btn--primary' : 'btn--secondary'}`} onClick={() => setEventType('entry')}>✓ Entry</button><button type="button" className={`btn ${eventType === 'exit' ? 'btn--primary' : 'btn--secondary'}`} onClick={() => setEventType('exit')}>↪ Exit</button></div></div>
             <div className="form-field"><label className="form-label" htmlFor="event-source">Source</label><select id="event-source" className="form-select" value={source} onChange={(event) => setSource(event.target.value)}><option value="scanner">Scanner</option><option value="staff">Staff</option><option value="gate">Gate</option></select></div>
             {message && <Alert type={message.type} title={message.type === 'success' ? 'Event recorded' : 'Verification / event message'}>{message.text}</Alert>}

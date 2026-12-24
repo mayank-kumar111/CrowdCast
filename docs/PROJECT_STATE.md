@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-22; baseline main `5fe8bc9`, PR #52 merged. Confirm current
+As of 2026-12-24; baseline main `9103830`, PR #53 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -50,8 +50,66 @@ Role template is review-only. PR #51 CI passed: 242 backend tests / 42 suites,
 Tenant-labeled training, identity-bound artifacts, scoped internal requests and
 unvalidated forecast labels. Targeted local checks: 17 backend tests passed;
 23 ML tests passed, 3 disposable PostgreSQL checks skipped; frontend lint/build
-passed. Full regression and PR CI remain required. Draft inference remains blocked; next: isolated
-runtime delivery/scanning and end-to-end staging verification.
+passed. User-confirmed Windows Python 3.13.5/PostgreSQL 16.16 regression
+on 2026-12-22: 26/26 ML tests passed, including all 3 PostgreSQL tests; synthetic
+MAE 0.05 vs baseline 21.25, not production accuracy. PR #53 merged.
+Draft inference remains blocked.
+
+7E.4: [runtime rehearsal and prospective evaluation](MODULE7E4_RUNTIME_REHEARSAL.md);
+migration 012 prepares scoped first-forecast snapshots, staff QR verification
+and pinned worker batches. Targeted local: 33 backend tests / 5 suites passed;
+frontend lint 9 warnings, no errors; build passed. Disposable PostgreSQL
+integration and migration replay pending CI; no activation.
+
+7E.5: [staging rehearsal and controlled readiness](MODULE7E5_STAGING_READINESS.md).
+User-confirmed Windows full regression for 7E.4 head `53ed174` on 2026-12-22:
+255 backend / 44 suites, 26 ML, 28 script tests (309 passed); 12 migrations and
+replay, frontend build passed; 9 lint warnings, zero errors. PR #54 CI run
+51124527976 passed for that head. 7E.5 adds opt-in bounded legacy forecast
+scheduling, tenant reconciliation inventory, external evidence gates,
+disposable backup/restore rehearsal and expanded isolation/role checks.
+User-confirmed Windows full regression for 7E.5 head `bae9913` on 2026-12-22:
+260 backend / 45 suites, 26 ML, 29 script tests (315 passed); PostgreSQL
+16.16, Python 3.13.5, all 12 migrations and replay, disposable backup/restore
+(marker and migration ledger verified), restored database migration replay,
+frontend build passed; 9 lint warnings, zero errors. PR #54 CI run
+51127403212 passed for that head. Evidence is local/synthetic, not hosted staging.
+Hosted staging, provider reconciliation, real accuracy and activation approval
+remain outstanding; no production change.
+
+7E.6: [controlled staging verification](MODULE7E6_CONTROLLED_STAGING_VERIFICATION.md).
+Read-only test-session identity/tenant access matrix, dedicated runtime login
+and pooled scope rehearsal, paginated metadata-only provider review inventory.
+User-confirmed Windows full regression for 7E.6 head `0e9ea7e` on 2026-12-22:
+265 backend / 46 suites, 26 ML, 35 script tests (326 passed); all 12 migrations,
+migration replay, disposable backup/restore (marker and migration ledger verified),
+restored database migration replay and frontend build passed; 9 lint warnings,
+zero errors. Backup rehearsal passed on rerun after adding PostgreSQL 16.16
+binaries to PATH. PR #54 CI run 51131017757 passed for this head.
+Staging settings are not trusted as approval. PR #54 CI also passed for
+documentation head `debf51d` (run 51132594952).
+
+User-confirmed Windows local staging rehearsal, 2026-12-24, head `debf51d`:
+- Separate Clerk development/test instance, two synthetic organizations and
+  five test accounts; optional organization membership permits the platform
+  administrator to remain unbound. Legacy organization mapped locally;
+  draft candidate verified through the platform UI, still inactive/unbound.
+- Local API/frontend connected to a synthetic staging database; all 12
+  migrations and replay passed. Readiness UI showed 12/13 checks passing
+  (API still used the PostgreSQL owner; runtime role isolation pending there).
+- Five session accounts passed 40/40 manual HTTP status checks (8 per
+  account): crowd, attendance, platform, reconciliation, review list,
+  forecast history, ticket lookup and wrong-venue rejection. Live ML
+  intentionally disconnected. No new scan or delivery performed.
+- Separate local runtime-role database: all 12 migrations and replay passed;
+  `verify-runtime-roles.mjs` passed 8/8 (four dedicated non-owner login
+  privilege checks and four pooled scope rollback/cleanup checks).
+
+This is user-confirmed synthetic local evidence, not the full
+`verify-staging.mjs` identity/payload/public-discovery matrix or proof of
+actual least-privilege service wiring, forced RLS, hosted staging, provider
+resolution, real forecast accuracy or release approval. Production remains
+unchanged; no activation.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:

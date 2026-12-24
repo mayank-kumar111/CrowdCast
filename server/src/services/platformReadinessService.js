@@ -1,6 +1,6 @@
 'use strict';
 
-const TABLES = ['slots', 'visitors', 'school_groups', 'bookings', 'visit_events', 'notifications'];
+const TABLES = ['slots', 'visitors', 'school_groups', 'bookings', 'visit_events', 'notifications', 'forecast_snapshots'];
 
 // Read-only catalog evidence. Do not attempt to switch roles, enable RLS,
 // change mappings, call providers or infer a release approval.
@@ -28,7 +28,8 @@ async function getActivationReadiness(db) {
       (SELECT COUNT(*)::int FROM pg_attribute WHERE attrelid = to_regclass('notifications')
         AND attname IN ('delivery_claim_token','delivery_claimed_at','delivery_review_required') AND NOT attisdropped) = 3 AS delivery_claims,
       (SELECT COUNT(*)::int FROM locations WHERE status = 'legacy' AND slug = 'science-express' AND clerk_organization_id IS NOT NULL) = 1 AS legacy_bound,
-      (SELECT COUNT(*)::int FROM locations WHERE status <> 'legacy' AND clerk_organization_id IS NOT NULL) AS nonlegacy_bindings
+      (SELECT COUNT(*)::int FROM locations WHERE status <> 'legacy' AND clerk_organization_id IS NOT NULL) AS nonlegacy_bindings,
+      (SELECT COUNT(*)::int FROM locations WHERE public_booking_enabled AND (status <> 'legacy' OR slug <> 'science-express')) AS nonlegacy_public
       FROM pg_roles r WHERE r.rolname = current_user`
   );
   const checks = {
@@ -41,14 +42,32 @@ async function getActivationReadiness(db) {
     legacy_organization_bound: runtime?.legacy_bound === true,
     no_nonlegacy_bindings: runtime?.nonlegacy_bindings === 0,
     tenant_context_enforced: process.env.TENANT_CONTEXT_ENFORCED === 'true',
+    nonlegacy_discovery_blocked: runtime?.nonlegacy_public === 0,
+    provider_writes_disabled: process.env.PLATFORM_PROVIDER_WRITES_ENABLED !== 'true',
+    // Configuration evidence for the opt-in local staging verifier, not
+    // proof of provider identity or the state of another worker process.
+    staging_test_clerk_configured: process.env.PLATFORM_PROVIDER_ENVIRONMENT === 'staging' &&
+      /^sk_test_[A-Za-z0-9_-]+$/.test(process.env.CLERK_SECRET_KEY || ''),
+    staging_workers_configured_off: process.env.NOTIFICATION_WORKER_ENABLED === 'false' &&
+      process.env.FORECAST_SCHEDULER_ENABLED !== 'true',
   };
   return {
     ready: false,
     checks,
     tables: rows,
+    // Never accept client/environment attestations as evidence of staging
+    // success. These require a separately reviewed release record.
+    release_evidence: {
+      actual_test_organizations: 'external_verification_required',
+      distinct_runtime_logins_and_pooling: 'external_verification_required',
+      provider_reconciliation: 'operator_review_required',
+      backup_restore_and_rollback: 'operator_review_required',
+      venue_accuracy: 'observations_required',
+      activation_approval: 'not_granted',
+    },
     blockers: [
       'Verify API, worker and ML use separate least-privilege logins and scoped transactions before enabling RLS.',
-      'Validate venue-specific ML models and public booking/management links.',
+      'Validate venue-specific ML models, QR verification, booking/management links and observed forecast accuracy.',
       'Rehearse two verified organizations, backup/restore and worker cutover in disposable staging.',
       'Obtain explicit activation approval; this report cannot activate a venue.',
     ],

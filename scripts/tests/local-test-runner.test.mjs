@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, symlinkSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { validateLocalUrl, databaseName, childEnvironment, shouldCopy, summarizeStep } from '../test-all.mjs';
+import { validateLocalUrl, databaseName, childEnvironment, shouldCopy, summarizeStep, backupCommands } from '../test-all.mjs';
 
 test('accepts only explicit numeric loopback PostgreSQL maintenance URL', () => {
   assert.equal(validateLocalUrl('postgresql://local:fake@127.0.0.1:5432/postgres').hostname, '127.0.0.1');
@@ -61,4 +61,18 @@ test('summaries extract counts without copying raw diagnostic logs', () => {
   assert.equal(summarizeStep('Frontend lint', 'Found 13 warnings and 0 errors.'), '13 warnings and 0 errors');
   assert.equal(summarizeStep('Script tests', 'ℹ tests 15\nℹ pass 15'), '15 total / 15 passed');
   assert.equal(summarizeStep('Migration replay','[Migrate] Database is already up to date.'),'Database is already up to date.');
+});
+
+test('backup rehearsal only targets matching disposable local databases and hides credentials from arguments', () => {
+  const run = 'a'.repeat(32);
+  const {env,commands} = backupCommands('postgresql://local:fake%40secret@127.0.0.1:5432/postgres',run,'test.dump',{PATH:'/bin',PGHOST:'remote',DATABASE_URL:'remote'});
+  assert.equal(env.PGPASSWORD,'fake@secret');
+  assert.equal(env.PGHOST,undefined);
+  assert.equal(env.DATABASE_URL,undefined);
+  assert.equal(commands[0][0],'pg_dump');
+  assert.equal(commands[1][0],'pg_restore');
+  assert.ok(commands[0][1].includes(databaseName(run,'backend')));
+  assert.ok(commands[1][1].includes(databaseName(run,'restore')));
+  assert.ok(!JSON.stringify(commands).includes('secret'));
+  assert.throws(()=>backupCommands('postgresql://local@remote:5432/postgres',run,'test.dump'));
 });

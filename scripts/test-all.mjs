@@ -23,7 +23,7 @@ export function validateLocalUrl(raw) {
 }
 
 export function databaseName(run, kind) {
-  if (!/^[a-f0-9]{32}$/.test(run) || !['backend', 'ml'].includes(kind)) throw new Error('Invalid test database identifier.');
+  if (!/^[a-f0-9]{32}$/.test(run) || !['backend', 'ml', 'restore'].includes(kind)) throw new Error('Invalid test database identifier.');
   return 'crowdcast_localtest_' + kind + '_' + run;
 }
 
@@ -40,6 +40,22 @@ export function childEnvironment(source, databaseUrl) {
     NOTIFICATION_WORKER_ENABLED: 'false', NOTIFICATION_WORKER_INTERVAL_MS: '15000',
     NOTIFICATION_MAX_ATTEMPTS: '3', NOTIFICATION_BATCH_SIZE: '10',
     TENANT_CONTEXT_ENFORCED: 'false', PYTHON_DOTENV_DISABLED: '1' };
+}
+
+// Only the runner's fresh disposable backend database can be archived.
+export function backupCommands(maintenanceUrl, id, archive, sourceEnv = process.env) {
+  const url = validateLocalUrl(maintenanceUrl);
+  const source = databaseName(id, 'backend');
+  const target = databaseName(id, 'restore');
+  const { DATABASE_URL, CROWDCAST_ML_TEST_DATABASE_URL, ...env } = childEnvironment(sourceEnv, '');
+  env.PGPASSWORD = decodeURIComponent(url.password);
+  env.PGSSLMODE = 'disable';
+  const common = ['--host', url.hostname.replace(/^\[|\]$/g, ''), '--port', url.port,
+    '--username', decodeURIComponent(url.username), '--no-password'];
+  return { env, commands: [
+    ['pg_dump', [...common, '--dbname', source, '--format=custom', '--file', archive]],
+    ['pg_restore', [...common, '--dbname', target, '--no-owner', '--no-privileges', '--exit-on-error', archive]],
+  ] };
 }
 
 export function shouldCopy(source) {
@@ -159,7 +175,46 @@ export async function runChecks(suites = ['backend', 'ml', 'frontend', 'scripts'
     };
     if (suites.includes('backend')) {
       if (run('Migrations', 'server', 'npm', ['run','migrate'], dbUrls.backend)) {
-        if (run('Migration replay', 'server', 'npm', ['run','migrate'], dbUrls.backend)) run('Backend tests', 'server', 'npm', ['test'], dbUrls.backend);
+        if (run('Migration replay', 'server', 'npm', ['run','migrate'], dbUrls.backend)) {
+          if (process.env.CROWDCAST_LOCAL_BACKUP_REHEARSAL === '1') {
+            const target = databaseName(id, 'restore');
+            const restoreUrl = new URL(url); restoreUrl.pathname = '/' + target;
+            secrets.push(restoreUrl.href);
+            const { Client } = createRequire(path.join(root, 'server', 'package.json'))('pg');
+            const source = new Client({connectionString:dbUrls.backend, ssl:false});
+            const restored = new Client({connectionString:restoreUrl.href, ssl:false});
+            const marker = randomUUID();
+            let sourceConnected = false;
+            try {
+              await admin.query('CREATE DATABASE "' + target + '" TEMPLATE template0');
+              created.push(target);
+              await source.connect();
+              sourceConnected = true;
+              await source.query('CREATE TABLE crowdcast_backup_rehearsal (marker text PRIMARY KEY)');
+              await source.query('INSERT INTO crowdcast_backup_rehearsal VALUES ($1)', [marker]);
+              const {env,commands} = backupCommands(url.href, id, path.join(work,'rehearsal.dump'));
+              for (const [executable,args] of commands) {
+                if (interrupted) throw new Error('Interrupted');
+                const result = spawnSync(executable,args,{env, encoding:'utf8', timeout:300_000, windowsHide:true});
+                if (result.status !== 0) throw new Error('Backup tool failed');
+              }
+              await restored.connect();
+              const ledger = 'SELECT version,name,checksum FROM schema_migrations ORDER BY version';
+              const match = JSON.stringify((await source.query(ledger)).rows) === JSON.stringify((await restored.query(ledger)).rows);
+              const rows = (await restored.query('SELECT marker FROM crowdcast_backup_rehearsal')).rows;
+              const ok = match && rows.length === 1 && rows[0].marker === marker;
+              record('Disposable backup restore', ok, 'Migration ledger and synthetic marker verified');
+              if (ok) run('Migration replay', 'server', 'npm', ['run','migrate'], restoreUrl.href);
+            } catch {
+              record('Disposable backup restore', false, 'Check pg_dump/pg_restore PATH and local database privileges.');
+            } finally {
+              if (sourceConnected) await source.query('DROP TABLE IF EXISTS crowdcast_backup_rehearsal').catch(()=>{});
+              await source.end().catch(()=>{});
+              await restored.end().catch(()=>{});
+            }
+          } else rows.push({name:'Disposable backup restore',status:'SKIP',detail:'Opt in with CROWDCAST_LOCAL_BACKUP_REHEARSAL=1'});
+          run('Backend tests', 'server', 'npm', ['test'], dbUrls.backend);
+        }
         else rows.push({name:'Backend tests', status:'SKIP', detail:'Migration replay failed'});
       } else {
         rows.push({name:'Migration replay',status:'SKIP',detail:'Migration failed'}, {name:'Backend tests',status:'SKIP',detail:'Migration failed'});

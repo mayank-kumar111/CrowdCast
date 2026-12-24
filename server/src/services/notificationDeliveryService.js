@@ -2,7 +2,7 @@
 
 const { randomUUID } = require('crypto');
 const { pool } = require('../db/pool');
-const { tenantQuery } = require('../db/transaction');
+const { tenantQuery, withOperationalTransaction } = require('../db/transaction');
 const { operationalScope: locationScope } = require('../db/locationScope');
 const {
   createBookingManagementToken,
@@ -11,6 +11,9 @@ const {
 } = require('../utils/bookingManagementToken');
 
 let resendClientPromise;
+// Scope is an internal registry ID, never an HTTP header or worker input from a client.
+// Keep the operational gate until a separate approved activation cutover.
+const eligibleLocation = "EXISTS (SELECT 1 FROM locations l WHERE l.id = notifications.location_id AND l.slug = 'science-express' AND l.status = 'legacy')";
 
 function parsePositiveInt(value, fallback) {
   const parsed = Number(value);
@@ -145,18 +148,19 @@ async function processNotification(notificationId, {
   db = pool,
   sendFn = sendNotificationEmail,
   maxAttempts = getNotificationRuntimeConfig().maxAttempts,
+  locationId = null,
 } = {}) {
   const token = randomUUID();
   // A single committed update claims the row. No session lock or transaction
   // remains open during the external call, including with transaction pooling.
-  const { rows } = await tenantQuery(null,
+  const { rows } = await tenantQuery(locationId,
     `UPDATE notifications SET delivery_claim_token = $2, delivery_claimed_at = NOW(),
       attempts = attempts + 1, last_error = NULL
       WHERE id = $1 AND location_id = ${locationScope(3)} AND status = 'queued'
-        AND delivery_claim_token IS NULL AND NOT delivery_review_required
+        AND delivery_claim_token IS NULL AND NOT delivery_review_required AND ${eligibleLocation}
       RETURNING id, booking_id, event_type, recipient_email, subject, body_text,
         status, attempts, notification_key, location_id`,
-    [notificationId, token, null], db
+    [notificationId, token, locationId], db
   );
   if (!rows.length) return { status: 'skipped', notificationId };
   const notification = rows[0];
@@ -199,29 +203,33 @@ async function processQueuedNotifications({
   batchSize = getNotificationRuntimeConfig().batchSize,
   maxAttempts = getNotificationRuntimeConfig().maxAttempts,
   sendFn = sendNotificationEmail,
+  locationId = null,
 } = {}) {
   const limit = Math.min(Math.max(Number(batchSize) || 10, 1), 100);
 
   // Never reclaim an expired claim: the provider may already have accepted it.
   // Keep the token so a delayed original worker can safely finalize its result.
-  await tenantQuery(null,
-    `UPDATE notifications SET status = 'failed', delivery_review_required = TRUE,
-      last_error = 'Delivery claim expired; reconcile with provider before any retry.'
-      WHERE status = 'queued' AND location_id = ${locationScope(1)}
-        AND delivery_claimed_at < NOW() - INTERVAL '15 minutes'`,
-    [null], db
-  );
-  const { rows } = await tenantQuery(null,
-    'SELECT id FROM notifications ' +
-    `WHERE status = 'queued' AND location_id = ${locationScope(2)} AND delivery_claim_token IS NULL AND NOT delivery_review_required ` +
-    'ORDER BY created_at ASC, id ASC LIMIT $1',
-    [limit, null], db
-  );
+  const batch = await withOperationalTransaction(locationId, async (client, scope) => {
+    await client.query(
+      `UPDATE notifications SET status = 'failed', delivery_review_required = TRUE,
+        last_error = 'Delivery claim expired; reconcile with provider before any retry.'
+        WHERE status = 'queued' AND location_id = ${locationScope(1)}
+          AND ${eligibleLocation} AND delivery_claimed_at < NOW() - INTERVAL '15 minutes'`,
+      [scope]
+    );
+    const { rows } = await client.query(
+      'SELECT id FROM notifications ' +
+      `WHERE status = 'queued' AND location_id = ${locationScope(2)} AND ${eligibleLocation}
+        AND delivery_claim_token IS NULL AND NOT delivery_review_required ` +
+      'ORDER BY created_at ASC, id ASC LIMIT $1',
+      [limit, scope]
+    );
+    return { rows, scope };
+  }, db);
 
   const results = [];
-
-  for (const row of rows) {
-    results.push(await processNotification(row.id, { db, sendFn, maxAttempts }));
+  for (const row of batch.rows) {
+    results.push(await processNotification(row.id, { db, sendFn, maxAttempts, locationId: batch.scope }));
   }
 
   return results;

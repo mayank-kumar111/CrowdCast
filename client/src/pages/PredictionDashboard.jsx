@@ -25,6 +25,30 @@ export default function PredictionDashboard() {
   const [peakPeriods, setPeakPeriods] = useState(null);
   const [peakPeriodLoading, setPeakPeriodLoading] = useState(false);
   const [peakPeriodError, setPeakPeriodError] = useState(null);
+  const [snapshotStatus, setSnapshotStatus] = useState({});
+  const [accuracy, setAccuracy] = useState(null);
+  const [accuracyError, setAccuracyError] = useState(null);
+
+  const capture = async (slotId) => {
+    setSnapshotStatus(old => ({ ...old, [slotId]: { busy: true } }));
+    try {
+      const response = await predictionApi.captureSnapshot(slotId);
+      setSnapshotStatus(old => ({ ...old, [slotId]: { text: `Saved first forecast: ${response.data.predicted_visitors} visitors` } }));
+    } catch (err) {
+      setSnapshotStatus(old => ({ ...old, [slotId]: { text: err.message } }));
+    }
+  };
+
+  const loadAccuracy = async () => {
+    setAccuracy(null);
+    setAccuracyError(null);
+    try {
+      const response = await predictionApi.getAccuracy(date, date);
+      setAccuracy({ ...response.data, date });
+    } catch (err) {
+      setAccuracyError(err.message);
+    }
+  };
 
   const loadPredictions = useCallback(async (slotList) => {
     setPredictionError(null);
@@ -111,6 +135,18 @@ export default function PredictionDashboard() {
           </p>
         </div>
 
+        <section className="card" style={{ marginBottom: 'var(--space-6)' }}>
+          <h2 className="card__title">Observed forecast accuracy</h2>
+          <p className="muted">Compare saved pre-visit forecasts against recorded entries for the selected date. Missing scans are not zero attendance.</p>
+          <button type="button" className="btn btn--secondary" onClick={loadAccuracy}>Evaluate selected date</button>
+          {accuracyError && <ErrorState text={accuracyError} />}
+          {accuracy && accuracy.date === date && <div>
+            <p>{accuracy.observed_slots} observed / {accuracy.completed_snapshots} completed snapshots</p>
+            {accuracy.observed_slots > 0
+              ? <p>Model MAE: {accuracy.model_mae.toFixed(2)} · Booking baseline MAE: {accuracy.baseline_mae.toFixed(2)} · RMSE: {accuracy.model_rmse.toFixed(2)}</p>
+              : <p>No observed attendance to evaluate.</p>}
+          </div>}
+        </section>
         <section className="card" style={{ marginBottom: 'var(--space-6)' }}>
           <div className="card__header">
             <h2 className="card__title">Prediction date</h2>
@@ -234,6 +270,10 @@ export default function PredictionDashboard() {
                           <div className="muted" style={{ marginTop: 'var(--space-1)' }}>
                             {percent(prediction.data.predicted_occupancy_percent)} predicted occupancy
                           </div>
+                          <button type="button" className="btn btn--secondary" disabled={snapshotStatus[slot.id]?.busy}
+                            onClick={() => capture(slot.id)}>Save pre-visit forecast</button>
+                          {snapshotStatus[slot.id]?.text && <p className="muted" role="status">{snapshotStatus[slot.id].text}</p>}
+
                           {prediction.data.evaluation_status && (
                             <p className="muted">
                               {prediction.data.evaluation_status === 'random_forest_beats_baseline'

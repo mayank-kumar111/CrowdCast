@@ -22,7 +22,7 @@ const EVENT_SELECT = `
   JOIN slots s ON s.id = b.slot_id AND s.location_id = b.location_id
 `;
 
-async function recordEvent({ booking_ref, event_type, source = 'staff' }, locationId = null) {
+async function recordEvent({ booking_ref, confirmation_code = null, event_type, source = 'staff' }, locationId = null) {
   return withOperationalTransaction(locationId, async (client, scope) => {
     locationId = scope;
 
@@ -32,8 +32,9 @@ async function recordEvent({ booking_ref, event_type, source = 'staff' }, locati
        FROM bookings b
        JOIN slots s ON s.id = b.slot_id AND s.location_id = b.location_id
        WHERE b.booking_ref = $1 AND b.location_id = ${locationScope(2)}
+         AND ($3::text IS NULL OR b.confirmation_code = $3)
        FOR UPDATE OF b`,
-      [String(booking_ref).trim().toUpperCase(), locationId]
+      [String(booking_ref).trim().toUpperCase(), locationId, confirmation_code?.trim().toUpperCase() ?? null]
     );
 
     if (!bookingResult.rows.length) {
@@ -86,6 +87,25 @@ async function recordEvent({ booking_ref, event_type, source = 'staff' }, locati
 
     return { ...result.rows[0], booking_ref: booking.booking_ref };
   });
+}
+
+// The public ticket endpoint is not an authorization source for staff QR scans.
+async function verifyTicket({ confirmation_code, venue_slug = null }, locationId = null) {
+  const { rows } = await tenantQuery(locationId,
+    `SELECT b.booking_ref, b.visitor_count, b.status, s.date AS slot_date,
+            s.start_time AS slot_start_time, s.end_time AS slot_end_time
+       FROM bookings b
+       JOIN slots s ON s.id = b.slot_id AND s.location_id = b.location_id
+       JOIN locations l ON l.id = b.location_id
+      WHERE b.confirmation_code = $1 AND b.location_id = ${locationScope(2)}
+        AND ($3::text IS NULL OR l.slug = $3)`,
+    [confirmation_code.trim().toUpperCase(), locationId, venue_slug]
+  );
+  if (rows.length !== 1) throw Object.assign(new Error('Ticket not found.'), { statusCode: 404 });
+  if (['cancelled', 'completed'].includes(rows[0].status)) {
+    throw Object.assign(new Error('Ticket is no longer valid for scanning.'), { statusCode: 409 });
+  }
+  return rows[0];
 }
 
 async function getBookingVisitStatus(booking_ref, locationId = null) {
@@ -160,4 +180,4 @@ async function getLiveCrowd({ date, locationId = null } = {}, client = null) {
   };
 }
 
-module.exports = { recordEvent, getBookingVisitStatus, getLiveCrowd };
+module.exports = { verifyTicket, recordEvent, getBookingVisitStatus, getLiveCrowd };

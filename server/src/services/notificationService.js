@@ -108,6 +108,40 @@ async function getNotificationStats(db, locationId = null) {
   return rows[0];
 }
 
+// Keep the candidate predicate identical for inventory count and review list.
+const RECONCILIATION_CANDIDATE = "status <> 'sent' AND (delivery_review_required OR delivery_claim_token IS NOT NULL OR attempts > 0)";
+
+// Conservative inventory for an operator cutover: attempted-but-unsent rows
+// may be known safe retries or historical unknown outcomes. Never clear flags
+// or infer provider acceptance from a count. This query exposes no recipient data.
+async function getReconciliationSummary(db, locationId = null) {
+  const { rows: [counts] } = await tenantQuery(locationId,
+    `SELECT COUNT(*) FILTER (WHERE delivery_review_required)::int AS review_required,
+       COUNT(*) FILTER (WHERE delivery_claim_token IS NOT NULL AND NOT delivery_review_required)::int AS in_flight,
+       COUNT(*) FILTER (WHERE delivery_claim_token IS NOT NULL AND NOT delivery_review_required
+         AND delivery_claimed_at < NOW() - INTERVAL '15 minutes')::int AS expired_in_flight,
+       COUNT(*) FILTER (WHERE status IN ('queued','failed') AND attempts > 0
+         AND delivery_claim_token IS NULL AND NOT delivery_review_required)::int AS attempted_unclaimed,
+       COUNT(*) FILTER (WHERE ${RECONCILIATION_CANDIDATE})::int AS needs_cutover_review
+     FROM notifications WHERE location_id = ${locationScope(1)}`, [locationId], db);
+  return { ...counts, release_clear: false, provider_evidence_required: true };
+}
+
+// Metadata only: no recipients, message contents, raw claim or idempotency token.
+async function listReconciliationItems(db, { locationId = null, page = 1, limit = 50 } = {}) {
+  const size = Math.min(Math.max(Number(limit) || 50, 1), 100);
+  const number = Math.min(Math.max(Number(page) || 1, 1), 100000);
+  const { rows } = await tenantQuery(locationId,
+    `SELECT id, event_type, status, attempts, provider_message_id, updated_at,
+       delivery_review_required,
+       delivery_claim_token IS NOT NULL AS has_claim,
+       delivery_claimed_at
+     FROM notifications WHERE location_id = ${locationScope(1)}
+       AND (${RECONCILIATION_CANDIDATE})
+     ORDER BY id LIMIT $2 OFFSET $3`, [locationId,size+1,(number-1)*size], db);
+  return { items: rows.slice(0,size), pagination: {page:number,limit:size,hasNext:rows.length>size && number<100000} };
+}
+
 async function getNotificationOperationalHealth(db, locationId = null) {
   const { rows } = await tenantQuery(locationId,
     `SELECT COUNT(*)::INTEGER AS total,
@@ -214,6 +248,8 @@ module.exports = {
   EVENT_CONFIG,
   queueBookingNotification,
   getNotificationStats,
+  getReconciliationSummary,
+  listReconciliationItems,
   getNotificationOperationalHealth,
   listNotifications,
   requeueFailedNotification,
