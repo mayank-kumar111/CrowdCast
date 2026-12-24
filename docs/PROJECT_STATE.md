@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-22; baseline main `9103830`, PR #53 merged. Confirm current
+As of 2026-12-24; baseline main `9103830`, PR #53 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -86,9 +86,30 @@ migration replay, disposable backup/restore (marker and migration ledger verifie
 restored database migration replay and frontend build passed; 9 lint warnings,
 zero errors. Backup rehearsal passed on rerun after adding PostgreSQL 16.16
 binaries to PATH. PR #54 CI run 51131017757 passed for this head.
-Staging settings are not trusted as approval. Actual staging accounts, login
-setup, hosted checks, provider outcomes and accuracy remain unverified; no
-production changes or activation.
+Staging settings are not trusted as approval. PR #54 CI also passed for
+documentation head `debf51d` (run 51132594952).
+
+User-confirmed Windows local staging rehearsal, 2026-12-24, head `debf51d`:
+- Separate Clerk development/test instance, two synthetic organizations and
+  five test accounts; optional organization membership permits the platform
+  administrator to remain unbound. Legacy organization mapped locally;
+  draft candidate verified through the platform UI, still inactive/unbound.
+- Local API/frontend connected to a synthetic staging database; all 12
+  migrations and replay passed. Readiness UI showed 12/13 checks passing
+  (API still used the PostgreSQL owner; runtime role isolation pending there).
+- Five session accounts passed 40/40 manual HTTP status checks (8 per
+  account): crowd, attendance, platform, reconciliation, review list,
+  forecast history, ticket lookup and wrong-venue rejection. Live ML
+  intentionally disconnected. No new scan or delivery performed.
+- Separate local runtime-role database: all 12 migrations and replay passed;
+  `verify-runtime-roles.mjs` passed 8/8 (four dedicated non-owner login
+  privilege checks and four pooled scope rollback/cleanup checks).
+
+This is user-confirmed synthetic local evidence, not the full
+`verify-staging.mjs` identity/payload/public-discovery matrix or proof of
+actual least-privilege service wiring, forced RLS, hosted staging, provider
+resolution, real forecast accuracy or release approval. Production remains
+unchanged; no activation.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
