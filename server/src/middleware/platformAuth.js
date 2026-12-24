@@ -1,6 +1,6 @@
 'use strict';
 
-const db = require('../db/pool');
+const { db } = require('../db/platformPool');
 const { asyncHandler } = require('../utils/asyncHandler');
 const { isPlatformAdmin } = require('../services/platformLocationService');
 

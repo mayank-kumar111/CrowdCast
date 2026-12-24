@@ -111,6 +111,16 @@ actual least-privilege service wiring, forced RLS, hosted staging, provider
 resolution, real forecast accuracy or release approval. Production remains
 unchanged; no activation.
 
+PR #54 merged at `8815110`; latest PR CI passed (51550769453).
+7E.7: [runtime role rehearsal](MODULE7E7_RUNTIME_ROLE_REHEARSAL.md).
+Opt-in local split API/platform pools with verified four-login preflight,
+rollback-only RLS rehearsal on an empty dedicated role database, and
+collision-safe disposable grant tests. Targeted local checks: 13 backend tests
+in four suites and 10 script tests passed. Actual split-pool HTTP matrix,
+transactional RLS database execution and worker/ML runtime wiring remain
+pending; PostgreSQL unavailable in the development workspace. Production
+configuration unchanged, draft activation blocked.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions

@@ -140,14 +140,17 @@ test('real service transactions operate under forced RLS as a non-owner with no 
 
 test('review-only role grant template is valid and excludes privileged operations', async () => {
   const client=await db.pool.connect();
+  // Test roles are cluster-wide: avoid colliding with persistent local rehearsal groups.
+  const suffix=randomUUID().replace(/-/g,'');
+  const isolated=sql=>sql.replace(/crowdcast_(api|worker|ml|platform)_runtime/g, name=>name+'_'+suffix);
   try {
     await client.query('BEGIN');
-    await client.query(fs.readFileSync(path.resolve(__dirname,'../../database/roles/runtime_grants.sql'),'utf8'));
-    const {rows}=await client.query(`SELECT rolname, rolcanlogin, rolsuper, rolbypassrls, rolcreaterole
-      FROM pg_roles WHERE rolname IN ('crowdcast_api_runtime','crowdcast_worker_runtime','crowdcast_ml_runtime','crowdcast_platform_runtime')`);
+    await client.query(isolated(fs.readFileSync(path.resolve(__dirname,'../../database/roles/runtime_grants.sql'),'utf8')));
+    const {rows}=await client.query(isolated(`SELECT rolname, rolcanlogin, rolsuper, rolbypassrls, rolcreaterole
+      FROM pg_roles WHERE rolname IN ('crowdcast_api_runtime','crowdcast_worker_runtime','crowdcast_ml_runtime','crowdcast_platform_runtime')`));
     expect(rows).toHaveLength(4);
     expect(rows.every(r=>!r.rolcanlogin&&!r.rolsuper&&!r.rolbypassrls&&!r.rolcreaterole)).toBe(true);
-    const {rows:[g]}=await client.query(`SELECT
+    const {rows:[g]}=await client.query(isolated(`SELECT
       has_table_privilege('crowdcast_api_runtime','public.bookings','INSERT') AS booking,
       has_table_privilege('crowdcast_api_runtime','public.forecast_snapshots','INSERT') AS forecast_insert,
       has_table_privilege('crowdcast_api_runtime','public.forecast_snapshots','UPDATE') AS forecast_update,
@@ -157,7 +160,7 @@ test('review-only role grant template is valid and excludes privileged operation
       has_column_privilege('crowdcast_worker_runtime','public.notifications','delivery_claim_token','UPDATE') AS worker_claim,
       has_column_privilege('crowdcast_ml_runtime','public.bookings','visitor_count','SELECT') AS ml_volume,
       has_column_privilege('crowdcast_ml_runtime','public.bookings','visitor_count','UPDATE') AS ml_write,
-      has_column_privilege('crowdcast_platform_runtime','public.locations','clerk_organization_id','UPDATE') AS platform_bind`);
+      has_column_privilege('crowdcast_platform_runtime','public.locations','clerk_organization_id','UPDATE') AS platform_bind`));
     expect(g).toEqual({booking:true,forecast_insert:true,forecast_update:false,worker_forecast:false,delete_booking:false,worker_pii:false,worker_claim:true,ml_volume:true,ml_write:false,platform_bind:false});
   } finally {
     await client.query('ROLLBACK');

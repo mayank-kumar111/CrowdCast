@@ -1,8 +1,9 @@
 'use strict';
 
 const { randomUUID } = require('node:crypto');
-const db = require('../db/pool');
-const { withTransaction } = require('../db/transaction');
+const { db } = require('../db/platformPool');
+const { withTransaction: transact } = require('../db/transaction');
+const withTransaction = work => transact(work, db);
 const provider = require('./platformProviderClient');
 const fail = (statusCode,message) => Object.assign(new Error(message),{statusCode});
 const FIELDS = 'id, location_id, kind, status, organization_id, provider_id, provider_state, revoke_state, created_at, updated_at';

@@ -1,6 +1,7 @@
 'use strict';
 
 const { withTransaction } = require('../db/transaction');
+const { db: platformDb } = require('../db/platformPool');
 
 const FIELDS = 'id, slug, name, city, country_code, status, created_at, organization_candidate_id, organization_verified_at, onboarding_suspended_at';
 const FILTER = `CASE WHEN status = 'legacy' THEN 'legacy' WHEN onboarding_suspended_at IS NOT NULL THEN 'suspended'
@@ -48,7 +49,7 @@ async function mutate(actor, work) {
     const { rows } = await client.query('SELECT 1 FROM platform_admins WHERE clerk_user_id = $1 FOR KEY SHARE', [actor]);
     if (!rows.length) throw fail(403, 'Platform administrator access required.');
     return work(client);
-  });
+  }, platformDb);
 }
 
 async function createDraftLocation(db, { slug, name, city, countryCode }, actorId) {
