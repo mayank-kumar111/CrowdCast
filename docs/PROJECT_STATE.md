@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-25; baseline main `b133d08`, PR #55 merged. Confirm current
+As of 2026-12-25; baseline main `405e257`, PR #56 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -174,6 +174,17 @@ staging role/pool verification, positive two-active-tenant service flows,
 provider reconciliation and explicit release approval remain separate gates.
 PR #56 may be reviewed for code merge after latest CI passes; a code merge
 is not tenant activation or production release approval.
+
+PR #56 merged at `405e257`; documentation head CI run 51825738466 passed.
+7E.10: [local live ML HTTP and prospective rehearsal](MODULE7E10_LIVE_ML_REHEARSAL.md).
+Guarded actual ML HTTP handlers using a dedicated read-only ML login and
+temporary single-observation model; real API-role forecast capture, immutable
+repeat, withheld premature accuracy, real-clock synthetic entry and completed
+slot evaluation. All synthetic API writes roll back; no sequence increments.
+Internal service adapter defaults unchanged. Targeted checks: 25 backend tests
+in four suites, eight script tests, two Python guard tests passed. Actual live
+HTTP/PostgreSQL rehearsal pending user run; synthetic metrics are not real
+forecast accuracy. No production artifact, deployment, RLS switch or activation.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:

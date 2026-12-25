@@ -7,19 +7,19 @@ const { getSlotPrediction } = require('./slotPredictionService');
 const error = (message, statusCode) => Object.assign(new Error(message), { statusCode });
 
 // Read the already captured first forecast without a new ML call.
-async function getSnapshot(slotId, locationId) {
+async function getSnapshot(slotId, locationId, db) {
   const { rows } = await tenantQuery(locationId,
     `SELECT f.* FROM forecast_snapshots f JOIN locations l ON l.id = f.location_id
       WHERE f.slot_id = $1 AND f.location_id = ${operationalScope(2)}
-        AND l.slug = 'science-express' AND l.status = 'legacy'`, [slotId, locationId]);
+        AND l.slug = 'science-express' AND l.status = 'legacy'`, [slotId, locationId], db);
   return rows[0] || null;
 }
 
-async function captureSnapshot(slotId, locationId = null) {
-  const existing = await getSnapshot(slotId, locationId);
+async function captureSnapshot(slotId, locationId = null, { db } = {}) {
+  const existing = await getSnapshot(slotId, locationId, db);
   if (existing) return existing;
 
-  const forecast = await getSlotPrediction(slotId, locationId, { includeLocation: true });
+  const forecast = await getSlotPrediction(slotId, locationId, { includeLocation: true, ...(db ? { db } : {}) });
   if ((locationId != null && forecast.location_id !== locationId) || !Number.isFinite(forecast.predicted_visitors) || forecast.predicted_visitors < 0 ||
       forecast.predicted_visitors > forecast.capacity || !Number.isInteger(forecast.training_rows) ||
       forecast.training_rows < 1 || !forecast.evaluation_status || forecast.forecast_source !== 'random_forest') {
@@ -43,14 +43,14 @@ async function captureSnapshot(slotId, locationId = null) {
       ON CONFLICT (location_id,slot_id) DO NOTHING RETURNING *`,
     [slotId, forecast.location_id, forecast.date, forecast.start_time, forecast.end_time,
       forecast.capacity, forecast.booking_count, forecast.booked_visitors,
-      forecast.predicted_visitors, forecast.training_rows, forecast.evaluation_status]);
+      forecast.predicted_visitors, forecast.training_rows, forecast.evaluation_status], db);
   if (rows.length) return rows[0];
-  const concurrent = await getSnapshot(slotId, forecast.location_id);
+  const concurrent = await getSnapshot(slotId, forecast.location_id, db);
   if (concurrent) return concurrent;
   throw error('The slot has started, closed, changed, or already admitted visitors; no snapshot was captured.', 409);
 }
 
-async function evaluateSnapshots({ from, to, locationId = null }) {
+async function evaluateSnapshots({ from, to, locationId = null, db }) {
   // Only the first observed entry per booking contributes; missing scans do
   // not mean zero attendance. Changed schedules are not comparable.
   const { rows } = await tenantQuery(locationId,
@@ -77,7 +77,7 @@ async function evaluateSnapshots({ from, to, locationId = null }) {
        SQRT(AVG(POWER(f.predicted_visitors-a.actual_visitors,2)))::float8 AS model_rmse,
        AVG(ABS(f.booked_visitors-a.actual_visitors))::float8 AS baseline_mae
      FROM eligible f LEFT JOIN actuals a ON a.location_id=f.location_id AND a.slot_id=f.slot_id`,
-    [locationId,from,to]);
+    [locationId,from,to], db);
   const row = rows[0];
   return { ...row, unobserved_slots: row.completed_snapshots - row.observed_slots,
     model_beats_baseline: row.observed_slots ? row.model_mae < row.baseline_mae : null,

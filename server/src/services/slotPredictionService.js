@@ -9,7 +9,7 @@ const { requestPrediction, requestPeakPeriods } = require('./mlPredictionService
  * Only non-cancelled bookings are included because cancelled reservations
  * should not contribute to future visitor-flow demand.
  */
-async function getSlotPrediction(slotId, locationId = null, { includeLocation = false } = {}) {
+async function getSlotPrediction(slotId, locationId = null, { includeLocation = false, db } = {}) {
   const { rows } = await tenantQuery(locationId,
     `SELECT
        s.id,
@@ -30,7 +30,7 @@ async function getSlotPrediction(slotId, locationId = null, { includeLocation = 
      JOIN locations l ON l.id = s.location_id AND l.slug = 'science-express' AND l.status = 'legacy'
      WHERE s.id = $1 AND s.location_id = ${locationScope(2)}
      GROUP BY s.id`,
-    [slotId, locationId]
+    [slotId, locationId], db
   );
 
   if (!rows.length) {
