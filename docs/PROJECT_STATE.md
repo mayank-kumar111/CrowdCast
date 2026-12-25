@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-25; baseline main `8815110`, PR #54 merged. Confirm current
+As of 2026-12-25; baseline main `b133d08`, PR #55 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -152,6 +152,16 @@ ML HTTP inference/real accuracy, complete automated identity/payload matrix,
 hosted staging, provider reconciliation and explicit release approval remain
 outstanding. No production change, RLS switch or activation. PR #55 may be
 reviewed for code merge independently of activation after latest CI passes.
+
+PR #55 merged at `b133d08`; documentation head CI run 51824355393 passed.
+7E.9: [sequential local identity and payload verification](MODULE7E9_SESSION_ISOLATION_VERIFICATION.md).
+Dev-only explicit loopback browser verifier reuses one current Clerk test session
+at a time, checks all 13 readiness flags, exact synthetic attendance/crowd
+payloads, accuracy semantics, reconciliation metadata, public/draft denials,
+and distinct-user/organization/candidate linkage, without persisting tokens or
+raw identities. Targeted checks: 13 script tests passed (7 new), targeted lint
+clean. Full 49-probe plus linkage browser rehearsal and regression pending user
+run. No production bundle import, deployment or activation.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
