@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-24; baseline main `9103830`, PR #53 merged. Confirm current
+As of 2026-12-25; baseline main `8815110`, PR #54 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -116,10 +116,21 @@ PR #54 merged at `8815110`; latest PR CI passed (51550769453).
 Opt-in local split API/platform pools with verified four-login preflight,
 rollback-only RLS rehearsal on an empty dedicated role database, and
 collision-safe disposable grant tests. Targeted local checks: 13 backend tests
-in four suites and 10 script tests passed. Actual split-pool HTTP matrix,
-transactional RLS database execution and worker/ML runtime wiring remain
-pending; PostgreSQL unavailable in the development workspace. Production
-configuration unchanged, draft activation blocked.
+in four suites and 10 script tests passed. PR #55 CI run 51554043516 passed for code head `8a726a7`.
+User-confirmed Windows local verification on 2026-12-25:
+- Rollback-only forced RLS rehearsal: 12/12 passed, including restored disabled
+  RLS and empty slots. Local API/platform split-pool rehearsal: health and
+  database readiness, draft registration and candidate verification passed;
+  readiness UI 13/13 passed, activation remained blocked.
+- Five-account manual authorization retest: 40/40 passed (user-confirmed).
+- Full regression: 269 backend / 48 suites, 26 ML, 39 script tests (334 passed);
+  12 migrations and replay, disposable backup/restore (marker and migration
+  ledger verified), restored database migration replay, frontend build passed;
+  9 lint warnings, zero errors. A PowerShell cleanup typo occurred after all
+  checks completed; it did not affect the test results.
+Actual worker/ML service-role wiring, complete automated identity/payload
+matrix, hosted staging, provider reconciliation, real forecast accuracy and
+release approval remain outstanding. Production unchanged, no activation.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
