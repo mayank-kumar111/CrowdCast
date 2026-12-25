@@ -132,6 +132,14 @@ Actual worker/ML service-role wiring, complete automated identity/payload
 matrix, hosted staging, provider reconciliation, real forecast accuracy and
 release approval remain outstanding. Production unchanged, no activation.
 
+7E.8: [local worker and ML runtime rehearsal](MODULE7E8_SERVICE_RUNTIME_REHEARSAL.md).
+Guarded four-login preflight, actual worker batch/claim/heartbeat with fake
+provider and rollback-only savepoints, and read-only ML dataset extraction
+with a temporary artifact and draft denial. No deployment/default changes.
+Targeted development checks: 8 script tests and 1 Python guard test passed;
+actual PostgreSQL and ML dependency-backed rehearsal pending user run.
+No live service delivery, ML inference, or production accuracy claim.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions
