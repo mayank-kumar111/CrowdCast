@@ -65,7 +65,7 @@ async function waitForClock(client,id,stage){
 
 export async function rehearseForecast(pool,services,config,{announce=()=>{},wait=waitForClock}={}){
   const client=await pool.connect();
-  let inTx=false;
+  let inTx=false, stage='fixture preflight';
   try{
     await client.query('BEGIN');inTx=true;
     await client.query("SET LOCAL statement_timeout='5s'");
@@ -87,6 +87,7 @@ export async function rehearseForecast(pool,services,config,{announce=()=>{},wai
 
     // The real service performs API-role feature extraction and the live
     // HTTP request before attempting the guarded first snapshot insertion.
+    stage='live forecast capture';
     const first=await services.captureSnapshot(id,scope.legacy,{db});
     if(first.location_id!==scope.legacy || Number(first.slot_id)!==id ||
         first.training_rows!==1 || first.evaluation_status!=='insufficient_observed_rows' ||
@@ -97,6 +98,7 @@ export async function rehearseForecast(pool,services,config,{announce=()=>{},wai
       throw new Error('Snapshot changed on repeat.');
     announce('API-role live forecast, first snapshot and repeat immutability');
 
+    stage='premature accuracy';
     const range={from:slot.date,to:slot.date,locationId:scope.legacy,db};
     const before=await services.evaluateSnapshots(range);
     if(before.completed_snapshots!==0||before.observed_slots!==0||before.model_mae!==null||
@@ -106,14 +108,26 @@ export async function rehearseForecast(pool,services,config,{announce=()=>{},wai
 
     // Real clock order, no backdating: the explicit synthetic entry is
     // inserted after slot start and after the forecast. No staff API scan.
+    stage='wait for synthetic slot start';
     await wait(client,id,'start');
+    stage='insert synthetic attendance';
+    // Visit event ID is bigint; booking ID is integer. Separate placeholders
+    // avoid PostgreSQL inferring incompatible types for one parameter.
     await client.query(`INSERT INTO visit_events(id,location_id,booking_id,event_type,visitor_count,scanned_at)
-      VALUES($1,$2,$1,'entry',2,clock_timestamp())`,[id,scope.legacy]);
+      VALUES($1,$2,$3,'entry',2,clock_timestamp())`,[id,scope.legacy,id]);
+    stage='wait for synthetic slot end';
     await wait(client,id,'end');
+    stage='completed-slot accuracy';
     const accuracy=await services.evaluateSnapshots(range);
-    if(!accuracyMatches(accuracy))throw new Error('Unexpected synthetic prospective metrics.');
+    if(!accuracyMatches(accuracy)){
+      // Include only finite numerical counts/metrics from synthetic data.
+      const metrics=Object.fromEntries(['completed_snapshots','observed_slots','unobserved_slots','model_mae','model_rmse','baseline_mae']
+        .map(k=>[k,Number.isFinite(accuracy?.[k])?accuracy[k]:null]));
+      throw Object.assign(new Error('Unexpected synthetic prospective metrics.'),{syntheticMetrics:metrics});
+    }
     announce('Completed-slot synthetic accuracy: MAE 1, RMSE 1, baseline MAE 0 (model does not beat baseline)');
 
+    stage='rollback verification';
     await client.query('ROLLBACK');inTx=false;
     const {rows:[restored]}=await client.query(`SELECT
       NOT EXISTS(SELECT 1 FROM slots WHERE id=$1) AND NOT EXISTS(SELECT 1 FROM bookings WHERE id=$1)
@@ -121,6 +135,11 @@ export async function rehearseForecast(pool,services,config,{announce=()=>{},wai
     if(restored?.ok!==true)throw new Error('Synthetic rollback verification failed.');
     announce('Rollback removed synthetic slot, booking, entry and snapshot');
     return accuracy;
+  }catch(error){
+    // Do not expose SQL, raw database errors, paths, tokens, or credentials.
+    const code=typeof error?.code==='string'&&/^[0-9A-Z]{5}$/.test(error.code)?' (SQLSTATE '+error.code+')':'';
+    const metrics=error?.syntheticMetrics?' '+JSON.stringify(error.syntheticMetrics):'';
+    throw Object.assign(new Error('Failed at '+stage+code+metrics),{safeStageDiagnostic:true});
   }finally{
     if(inTx)await client.query('ROLLBACK').catch(()=>{});
     client.release(true);
@@ -224,5 +243,5 @@ async function main(){
 
 if(isMain(import.meta.url)){
   try{await main();}
-  catch{console.error('Live ML rehearsal refused or failed; check local roles, historical fixture, Python dependencies and clock.');process.exitCode=1;}
+  catch(error){console.error(error?.safeStageDiagnostic===true?error.message:'Live ML rehearsal refused or failed; check local roles, historical fixture, Python dependencies and clock.');process.exitCode=1;}
 }

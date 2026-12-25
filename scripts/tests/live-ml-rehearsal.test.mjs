@@ -19,7 +19,7 @@ test('prospective metrics must match observed values, including baseline loss',(
   for(const override of [{observed_slots:0},{model_mae:0},{model_beats_baseline:true},{baseline_mae:null}])
     assert.equal(accuracyMatches({...accuracy,...override}),false);
 });
-function fixture({unsafe=false,badAccuracy=false}={}){
+function fixture({unsafe=false,badAccuracy=false,insertError=false}={}){
   const config=liveConfig(env).api;
   const calls=[];
   const client={release:x=>calls.push(x),query:async(sql,params)=>{
@@ -28,6 +28,11 @@ function fixture({unsafe=false,badAccuracy=false}={}){
       exact_fixture:true,historical_fixture:!unsafe,rls_off:true,draft_safe:true}]};
     if(sql.includes('AS legacy,d.id'))return {rows:[{legacy:'1',draft:'2',visitor_id:3}]};
     if(sql.includes('INSERT INTO slots'))return {rows:[{id:params[0],date:'2026-01-01'}]};
+    if(sql.includes('INSERT INTO visit_events')){
+      assert.match(sql,/VALUES\(\$1,\$2,\$3,/);
+      assert.equal(params[0],params[2]);
+      if(insertError)throw Object.assign(new Error('secret database message'),{code:'42P08'});
+    }
     if(sql.includes('AS ok'))return {rows:[{ok:true}]};
     return {rows:[]};
   }};
@@ -59,4 +64,18 @@ test('unsafe fixture and failed evaluation roll back and discard without publica
     assert.deepEqual(f.calls.slice(-2),['ROLLBACK',true]);
     if(override.unsafe)assert.ok(!f.calls.includes('capture'));
   }
+});
+
+test('synthetic evaluation failure reports only safe stage and numerical metrics',async()=>{
+  const f=fixture({badAccuracy:true});
+  await assert.rejects(rehearseForecast(f.pool,f.services,f.config,{wait:f.wait}),err=>
+    err.safeStageDiagnostic===true && err.message.includes('Failed at completed-slot accuracy') &&
+    err.message.includes('"model_mae":99'));
+});
+
+test('attendance SQL failure reports only stage and SQLSTATE and rolls back',async()=>{
+  const f=fixture({insertError:true});
+  await assert.rejects(rehearseForecast(f.pool,f.services,f.config,{wait:f.wait}),err=>
+    err.message==='Failed at insert synthetic attendance (SQLSTATE 42P08)');
+  assert.deepEqual(f.calls.slice(-2),['ROLLBACK',true]);
 });

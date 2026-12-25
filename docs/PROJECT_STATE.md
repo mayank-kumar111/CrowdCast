@@ -183,8 +183,14 @@ repeat, withheld premature accuracy, real-clock synthetic entry and completed
 slot evaluation. All synthetic API writes roll back; no sequence increments.
 Internal service adapter defaults unchanged. Targeted checks: 25 backend tests
 in four suites, eight script tests, two Python guard tests passed. Actual live
-HTTP/PostgreSQL rehearsal pending user run; synthetic metrics are not real
-forecast accuracy. No production artifact, deployment, RLS switch or activation.
+HTTP/PostgreSQL user run on code head `eaaf0ad`: first five checks passed
+(actual ML HTTP health/prediction, scoped denial, sparse peak gate, API-role
+snapshot/immutability and premature accuracy withholding); failed later in
+synthetic attendance/evaluation. Separated bigint event and integer booking
+SQL placeholders and added sanitized stage/SQLSTATE/metric diagnostics;
+10 targeted script tests passed. Cause not yet confirmed by a rerun; completed
+accuracy and rollback checks pending. Synthetic metrics are not real forecast
+accuracy. No production artifact, deployment, RLS switch or activation.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
