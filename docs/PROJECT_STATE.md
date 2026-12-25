@@ -136,9 +136,22 @@ release approval remain outstanding. Production unchanged, no activation.
 Guarded four-login preflight, actual worker batch/claim/heartbeat with fake
 provider and rollback-only savepoints, and read-only ML dataset extraction
 with a temporary artifact and draft denial. No deployment/default changes.
-Targeted development checks: 8 script tests and 1 Python guard test passed;
-actual PostgreSQL and ML dependency-backed rehearsal pending user run.
-No live service delivery, ML inference, or production accuracy claim.
+Targeted development checks: 8 script tests and 1 Python guard test passed.
+PR #55 CI run 51821962683 passed for code head `4c3250f`.
+User-confirmed Windows local verification for this head:
+- Service rehearsal 7/7 passed: four-login preflight, dedicated worker login,
+  simulated claim/finalization, duplicate and foreign scope denial, heartbeat,
+  restored queued fixture after rollback, and scoped ML extraction/draft denial.
+  Initial credential errors were resolved locally; no credential values recorded.
+- Full regression: 269 backend / 48 suites, 27 ML, 43 script tests (339 passed);
+  all 12 migrations and replay, disposable backup/restore (synthetic marker and
+  migration ledger verified), restored database migration replay, frontend build
+  passed; 9 lint warnings, zero errors.
+Worker/ML service-path evidence is synthetic and local only. Live delivery,
+ML HTTP inference/real accuracy, complete automated identity/payload matrix,
+hosted staging, provider reconciliation and explicit release approval remain
+outstanding. No production change, RLS switch or activation. PR #55 may be
+reviewed for code merge independently of activation after latest CI passes.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
