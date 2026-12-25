@@ -28,6 +28,7 @@ const visitEventsRouter = require('./src/routes/visitEvents');
 const predictionsRouter = require('./src/routes/predictions');
 const errorHandler = require('./src/middleware/errorHandler');
 const { pool } = require('./src/db/pool');
+const { closePlatformPool } = require('./src/db/platformPool');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
@@ -110,6 +111,9 @@ app.use((req, res) => {
 app.use(errorHandler);
 
 if (require.main === module) {
+  if (process.env.CROWDCAST_STAGING_SPLIT_POOLS === '1') {
+    throw new Error('Use scripts/run-staging-api.mjs for split-pool rehearsal.');
+  }
   const embeddedWorkerEnabled = shouldStartEmbeddedNotificationWorker();
   const worker = embeddedWorkerEnabled ? startNotificationWorker() : null;
 
@@ -145,6 +149,7 @@ if (require.main === module) {
       });
 
       await worker?.stop();
+      await closePlatformPool();
       await pool.end();
 
       logger.info('api.server.shutdown_completed', { signal });

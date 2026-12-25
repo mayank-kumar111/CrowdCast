@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-24; baseline main `9103830`, PR #53 merged. Confirm current
+As of 2026-12-25; baseline main `8815110`, PR #54 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -110,6 +110,48 @@ This is user-confirmed synthetic local evidence, not the full
 actual least-privilege service wiring, forced RLS, hosted staging, provider
 resolution, real forecast accuracy or release approval. Production remains
 unchanged; no activation.
+
+PR #54 merged at `8815110`; latest PR CI passed (51550769453).
+7E.7: [runtime role rehearsal](MODULE7E7_RUNTIME_ROLE_REHEARSAL.md).
+Opt-in local split API/platform pools with verified four-login preflight,
+rollback-only RLS rehearsal on an empty dedicated role database, and
+collision-safe disposable grant tests. Targeted local checks: 13 backend tests
+in four suites and 10 script tests passed. PR #55 CI run 51554043516 passed for code head `8a726a7`.
+User-confirmed Windows local verification on 2026-12-25:
+- Rollback-only forced RLS rehearsal: 12/12 passed, including restored disabled
+  RLS and empty slots. Local API/platform split-pool rehearsal: health and
+  database readiness, draft registration and candidate verification passed;
+  readiness UI 13/13 passed, activation remained blocked.
+- Five-account manual authorization retest: 40/40 passed (user-confirmed).
+- Full regression: 269 backend / 48 suites, 26 ML, 39 script tests (334 passed);
+  12 migrations and replay, disposable backup/restore (marker and migration
+  ledger verified), restored database migration replay, frontend build passed;
+  9 lint warnings, zero errors. A PowerShell cleanup typo occurred after all
+  checks completed; it did not affect the test results.
+Actual worker/ML service-role wiring, complete automated identity/payload
+matrix, hosted staging, provider reconciliation, real forecast accuracy and
+release approval remain outstanding. Production unchanged, no activation.
+
+7E.8: [local worker and ML runtime rehearsal](MODULE7E8_SERVICE_RUNTIME_REHEARSAL.md).
+Guarded four-login preflight, actual worker batch/claim/heartbeat with fake
+provider and rollback-only savepoints, and read-only ML dataset extraction
+with a temporary artifact and draft denial. No deployment/default changes.
+Targeted development checks: 8 script tests and 1 Python guard test passed.
+PR #55 CI run 51821962683 passed for code head `4c3250f`.
+User-confirmed Windows local verification for this head:
+- Service rehearsal 7/7 passed: four-login preflight, dedicated worker login,
+  simulated claim/finalization, duplicate and foreign scope denial, heartbeat,
+  restored queued fixture after rollback, and scoped ML extraction/draft denial.
+  Initial credential errors were resolved locally; no credential values recorded.
+- Full regression: 269 backend / 48 suites, 27 ML, 43 script tests (339 passed);
+  all 12 migrations and replay, disposable backup/restore (synthetic marker and
+  migration ledger verified), restored database migration replay, frontend build
+  passed; 9 lint warnings, zero errors.
+Worker/ML service-path evidence is synthetic and local only. Live delivery,
+ML HTTP inference/real accuracy, complete automated identity/payload matrix,
+hosted staging, provider reconciliation and explicit release approval remain
+outstanding. No production change, RLS switch or activation. PR #55 may be
+reviewed for code merge independently of activation after latest CI passes.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:

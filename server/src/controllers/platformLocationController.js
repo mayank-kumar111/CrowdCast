@@ -1,7 +1,7 @@
 'use strict';
 
 const { validationResult } = require('express-validator');
-const db = require('../db/pool');
+const { db } = require('../db/platformPool');
 const service = require('../services/platformLocationService');
 const verifier = require('../services/platformOrganizationVerifier');
 const providerOps = require('../services/platformProviderService');

@@ -21,7 +21,8 @@ if __package__ in (None, ""):
     sys.path.insert(0, str(PROJECT_ROOT))
 from ml.tenant_scope import bind_legacy_tenant, bind_tenant, validate_location_id
 
-load_dotenv(PROJECT_ROOT / "server" / ".env")
+if os.getenv("CROWDCAST_STAGING_SERVICE_VERIFY") != "1":
+    load_dotenv(PROJECT_ROOT / "server" / ".env")
 
 QUERY = """
 WITH slot_bookings AS (
