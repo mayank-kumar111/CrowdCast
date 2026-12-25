@@ -160,8 +160,20 @@ at a time, checks all 13 readiness flags, exact synthetic attendance/crowd
 payloads, accuracy semantics, reconciliation metadata, public/draft denials,
 and distinct-user/organization/candidate linkage, without persisting tokens or
 raw identities. Targeted checks: 13 script tests passed (7 new), targeted lint
-clean. Full 49-probe plus linkage browser rehearsal and regression pending user
-run. No production bundle import, deployment or activation.
+clean. PR #56 CI run 51825186439 passed for code head `c1c3f54`.
+User-confirmed Windows verification for this head:
+- Sequential browser rehearsal: all 49 session probes plus the cross-session
+  identity/organization/candidate linkage check passed (50/50, operator reported).
+- Full regression: 269 backend / 48 suites, 27 ML, 50 script tests (346 passed);
+  12 migrations and replay, disposable backup/restore (synthetic marker and
+  migration ledger verified), restored database migration replay and frontend
+  build passed; 9 lint warnings, zero errors.
+Local synthetic evidence only; no production bundle import, deployment or
+activation. Actual live ML HTTP inference, real prospective accuracy, hosted
+staging role/pool verification, positive two-active-tenant service flows,
+provider reconciliation and explicit release approval remain separate gates.
+PR #56 may be reviewed for code merge after latest CI passes; a code merge
+is not tenant activation or production release approval.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
