@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-25; baseline main `405e257`, PR #56 merged. Confirm current
+As of 2026-12-26; baseline main `fb4639c`, PR #57 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -202,6 +202,18 @@ real forecast accuracy, hosted staging, positive two-active-tenant service
 flows, provider reconciliation and explicit release approval remain open.
 No production artifact, deployment, RLS switch or activation. PR #57 may be
 reviewed for code merge after latest CI passes.
+
+PR #57 merged at `fb4639c`; documentation head CI run 51827891286 passed.
+7E.11: [hosted staging readiness](MODULE7E11_HOSTED_STAGING_READINESS.md).
+Read-only, explicit opt-in hosted API verifier with reviewed staging origin,
+separate Clerk test session, all 13 readiness flags and blocked activation,
+verified identity, health and public/authorization checks. No redirects,
+mutations, deployment or raw credential/payload output. Targeted mocked checks:
+12 script tests passed (6 new). Hosted service inventory and actual hosted
+probes not verified; Render workspace not selected. Existing blueprint is
+not isolated staging and split pools remain local-only. Independent hosted
+role wiring, two-active-tenant flows, provider reconciliation, backup/rollback,
+real forecast accuracy and release approval remain open. No activation.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
