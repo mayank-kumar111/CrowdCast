@@ -251,9 +251,13 @@ with hosted settings absent; Render startup configuration remains untouched.
 Targeted: 24 script tests passed (5 new), 19 backend tests / 4 suites passed,
 3 Python configuration/catalog mock tests passed. Offline plan passed. No
 actual cloud connection, provider changes, provisioning, delivery, deployment,
-model publication, RLS switch or activation. Full regression and updated PR
-CI pending. Real PostgreSQL 18 privileges/role enablement, model validation,
-hosted connections and complete release evidence still require approval.
+model publication, RLS switch or activation. User-confirmed Windows on `58d1d23` (2026-12-26): offline plan returned no
+connection; 24/24 targeted script tests and 3/3 Python guard tests passed,
+zero failures/skips. PR #59 CI run 51912657908 passed on the same code head.
+Full Windows regression on this head remains unreported. Real PostgreSQL 18
+privileges/role enablement, model validation, hosted connections and complete
+release evidence still require approval. Next: 7E.12.3 controlled staging
+provisioning readiness; no cloud provisioning or activation approved.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
