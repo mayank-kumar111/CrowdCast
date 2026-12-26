@@ -40,3 +40,14 @@ test('accuracy with no observed entry scans is not reported as zero error', asyn
   });
   expect(tenantQuery.mock.calls[0][2]).toEqual([A,'2020-01-01','2020-01-02']);
 });
+
+test('internal rollback rehearsal adapter covers lookup, feature extraction, insertion and evaluation', async () => {
+  const db = { connect: jest.fn() };
+  const saved = { location_id:A, slot_id:101, predicted_visitors:'1.50' };
+  tenantQuery.mockResolvedValueOnce({rows:[]}).mockResolvedValueOnce({rows:[saved]})
+    .mockResolvedValueOnce({rows:[{completed_snapshots:1,observed_slots:1,model_mae:1,model_rmse:1,baseline_mae:0}]});
+  expect(await captureSnapshot(101,A,{db})).toEqual(saved);
+  expect(getSlotPrediction).toHaveBeenCalledWith(101,A,{includeLocation:true,db});
+  await evaluateSnapshots({from:'2099-01-01',to:'2099-01-01',locationId:A,db});
+  expect(tenantQuery.mock.calls.every(args=>args[3]===db)).toBe(true);
+});

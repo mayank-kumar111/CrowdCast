@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-25; baseline main `b133d08`, PR #55 merged. Confirm current
+As of 2026-12-25; baseline main `405e257`, PR #56 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -174,6 +174,34 @@ staging role/pool verification, positive two-active-tenant service flows,
 provider reconciliation and explicit release approval remain separate gates.
 PR #56 may be reviewed for code merge after latest CI passes; a code merge
 is not tenant activation or production release approval.
+
+PR #56 merged at `405e257`; documentation head CI run 51825738466 passed.
+7E.10: [local live ML HTTP and prospective rehearsal](MODULE7E10_LIVE_ML_REHEARSAL.md).
+Guarded actual ML HTTP handlers using a dedicated read-only ML login and
+temporary single-observation model; real API-role forecast capture, immutable
+repeat, withheld premature accuracy, real-clock synthetic entry and completed
+slot evaluation. All synthetic API writes roll back; no sequence increments.
+Internal service adapter defaults unchanged. Targeted checks: 25 backend tests
+in four suites, eight script tests, two Python guard tests passed. Actual live
+HTTP/PostgreSQL user run on code head `eaaf0ad`: first five checks passed
+(actual ML HTTP health/prediction, scoped denial, sparse peak gate, API-role
+snapshot/immutability and premature accuracy withholding); failed later in
+synthetic attendance/evaluation. Separated bigint event and integer booking
+SQL placeholders and added sanitized stage/SQLSTATE/metric diagnostics;
+10 targeted script tests passed. User-confirmed rerun on `cf30840` passed
+all seven live ML rehearsal checks, including post-slot synthetic accuracy
+and rollback of slot, booking, entry and snapshot. Synthetic MAE 1, RMSE 1,
+booked baseline MAE 0; the model did not beat the baseline (expected).
+PR #57 CI run 51827270749 passed for this code head.
+User-confirmed Windows full regression on `cf30840`: 270 backend / 48 suites,
+28 ML, 56 script tests (354 passed); 12 migrations and replay, disposable
+backup/restore (marker and migration ledger verified), restored database
+migration replay and frontend build passed; 9 lint warnings, zero errors.
+Actual local ML HTTP and prospective computation verified with synthetic data;
+real forecast accuracy, hosted staging, positive two-active-tenant service
+flows, provider reconciliation and explicit release approval remain open.
+No production artifact, deployment, RLS switch or activation. PR #57 may be
+reviewed for code merge after latest CI passes.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
