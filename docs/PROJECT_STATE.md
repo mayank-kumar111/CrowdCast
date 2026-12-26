@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-26; baseline main `fb4639c`, PR #57 merged. Confirm current
+As of 2026-12-26; baseline main `b64efc83`, PR #58 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -214,6 +214,23 @@ probes not verified; Render workspace not selected. Existing blueprint is
 not isolated staging and split pools remain local-only. Independent hosted
 role wiring, two-active-tenant flows, provider reconciliation, backup/rollback,
 real forecast accuracy and release approval remain open. No activation.
+
+PR #58 merged at `b64efc83`; code-head CI run 51905111800 passed.
+User-confirmed Windows targeted 7E.11 checks on `5428eb9`: 12/12 passed.
+7E.12.1: [isolated cloud staging database preparation](MODULE7E12_1_CLOUD_STAGING_PREPARATION.md).
+Read-only Render/Neon metadata review found existing manually deployed staging
+services and a production-derived Neon staging branch; the two audited
+endpoints are explicitly denied. Repository-only standalone offline plan and
+separately approved initialization path check exact direct TLS target,
+dedicated owner, empty catalog and no role collisions; atomic migrations,
+synthetic legacy fixture and least-privilege disabled role identities, with
+catalog postflight and rollback on failure. No credentials, Clerk binding,
+provider delivery, RLS switch or tenant activation. Targeted local: 19 mocked
+script tests passed (7 new), offline plan reports 12 migrations; all migration
+and grant files match merged main. No cloud write path executed. Real Neon
+PostgreSQL 18 SQL compatibility, approved new empty environment, role/login
+credentials, hosted runtime wiring and release evidence remain unverified.
+Full Windows regression and new PR CI pending.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
