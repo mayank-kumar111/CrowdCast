@@ -1,6 +1,6 @@
 // Module 7E.12.1: standalone, default offline plan. Never loaded by the API.
 import { createRequire } from 'node:module';
-import { createHash } from 'node:crypto';
+import checksums from '../server/src/db/migrationChecksum.js';
 import { readFile, readdir } from 'node:fs/promises';
 import { isMain } from './workflow-git.mjs';
 
@@ -62,7 +62,7 @@ export async function loadPlan() {
     const sql=await readFile(new URL(filename,folder),'utf8');
     const [,version,name]=/^(\d+)_(.+)\.sql$/.exec(filename);
     return {filename,version:Number(version),name,sql,
-      checksum:createHash('sha256').update(sql,'utf8').digest('hex')};
+      checksum:checksums.migrationChecksum(sql)};
   }));
   const grants=await readFile(new URL('../database/roles/runtime_grants.sql',import.meta.url),'utf8');
   return {migrations,grants};

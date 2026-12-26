@@ -52,6 +52,9 @@ const catalogSql=`SELECT current_database() AS database, host(inet_server_addr()
   has_column_privilege('public.locations','clerk_organization_id','UPDATE') AS org_binding,
   has_column_privilege('public.locations','status','UPDATE') AS location_activation,
   has_column_privilege('public.locations','public_booking_enabled','UPDATE') AS public_activation,
+  has_database_privilege(current_user,current_database(),'CONNECT') AND
+  NOT EXISTS (SELECT 1 FROM pg_database d WHERE d.datallowconn AND d.datname<>current_database()
+    AND has_database_privilege(current_user,d.oid,'CONNECT')) AS cloud_connect_isolated,
   NOT has_database_privilege(current_user,current_database(),'TEMPORARY') AND
   NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname='public' AND (c.relrowsecurity OR c.relforcerowsecurity)) AS cloud_safe
@@ -63,7 +66,7 @@ export function verifyCatalog(row, role, config, { directLoopback = true } = {})
       !['safe_login','no_privileged_membership','no_ddl','no_table_owner','effective_group','no_destructive_privileges'].every(k=>row[k]===true) ||
       !Array.isArray(row.memberships) || row.memberships.length!==1 || row.memberships[0]!==group ||
       !['forecast_update','org_binding','location_activation','public_activation'].every(k=>row[k]===false)) return false;
-  if (!directLoopback && row.cloud_safe!==true) return false;
+  if (!directLoopback && (row.cloud_safe!==true || row.cloud_connect_isolated!==true)) return false;
   const expected={
     forecast_insert:role==='api',booking_insert:role==='api',visitor_read:role==='api',
     delivery_claim:role==='worker',notification_read:role==='api'||role==='worker',

@@ -76,9 +76,12 @@ def verify_ml_login(connection, database):
             has_column_privilege('public.slots','capacity','SELECT'),
           NOT EXISTS (SELECT 1 FROM pg_roles p WHERE p.rolname IN
             ('crowdcast_api_runtime','crowdcast_worker_runtime','crowdcast_platform_runtime')
-            AND pg_has_role(current_user,p.oid,'MEMBER'))
+            AND pg_has_role(current_user,p.oid,'MEMBER')),
+          has_database_privilege(current_user,current_database(),'CONNECT') AND
+            NOT EXISTS (SELECT 1 FROM pg_database d WHERE d.datallowconn AND d.datname<>current_database()
+              AND has_database_privilege(current_user,d.oid,'CONNECT'))
           FROM pg_roles WHERE rolname=current_user""")
-        if cursor.fetchone() != (database, LOGIN, LOGIN) + (True,) * 9:
+        if cursor.fetchone() != (database, LOGIN, LOGIN) + (True,) * 10:
             raise RuntimeError("Hosted ML privileges refused.")
         cursor.execute("SELECT NULLIF(current_setting('crowdcast.location_id',true),'')")
         if cursor.fetchone() != (None,):
