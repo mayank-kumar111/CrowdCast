@@ -2,6 +2,7 @@
 
 const { Pool } = require('pg');
 const defaultDb = require('./pool');
+const { hostedPoolConfig } = require('./cloudStagingConfig');
 
 // Rehearsal-only: no implicit fallback when split pools are requested.
 function stagingPoolConfig(env = process.env) {
@@ -32,7 +33,7 @@ function stagingPoolConfig(env = process.env) {
     idleTimeoutMillis: 30000, connectionTimeoutMillis: 5000 };
 }
 
-const config = stagingPoolConfig();
+const config = hostedPoolConfig('platform') || stagingPoolConfig();
 const pool = config ? new Pool(config) : null;
 if (pool) pool.on('error', () => console.error('[DB] Staging platform pool error.'));
 const db = pool ? {

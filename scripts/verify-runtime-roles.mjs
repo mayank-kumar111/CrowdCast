@@ -51,15 +51,19 @@ const catalogSql=`SELECT current_database() AS database, host(inet_server_addr()
   has_any_column_privilege('public.platform_provider_operations','SELECT') AS provider_read,
   has_column_privilege('public.locations','clerk_organization_id','UPDATE') AS org_binding,
   has_column_privilege('public.locations','status','UPDATE') AS location_activation,
-  has_column_privilege('public.locations','public_booking_enabled','UPDATE') AS public_activation
+  has_column_privilege('public.locations','public_booking_enabled','UPDATE') AS public_activation,
+  NOT has_database_privilege(current_user,current_database(),'TEMPORARY') AND
+  NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE n.nspname='public' AND (c.relrowsecurity OR c.relforcerowsecurity)) AS cloud_safe
   FROM pg_roles r WHERE r.rolname=current_user`;
 
-export function verifyCatalog(row, role, config) {
+export function verifyCatalog(row, role, config, { directLoopback = true } = {}) {
   const group='crowdcast_'+role+'_runtime';
-  if (!row || row.database!==config.database || row.address!==config.host || row.login!==config.user || row.effective!==row.login ||
+  if (!row || row.database!==config.database || (directLoopback && row.address!==config.host) || row.login!==config.user || row.effective!==row.login ||
       !['safe_login','no_privileged_membership','no_ddl','no_table_owner','effective_group','no_destructive_privileges'].every(k=>row[k]===true) ||
       !Array.isArray(row.memberships) || row.memberships.length!==1 || row.memberships[0]!==group ||
       !['forecast_update','org_binding','location_activation','public_activation'].every(k=>row[k]===false)) return false;
+  if (!directLoopback && row.cloud_safe!==true) return false;
   const expected={
     forecast_insert:role==='api',booking_insert:role==='api',visitor_read:role==='api',
     delivery_claim:role==='worker',notification_read:role==='api'||role==='worker',
@@ -70,16 +74,16 @@ export function verifyCatalog(row, role, config) {
 
 const stateSql="SELECT pg_backend_pid() AS pid, NULLIF(current_setting('crowdcast.location_id',true),'') AS scope";
 
-export async function verifyRuntimeRoles(configs, Pool) {
+export async function verifyRuntimeRoles(configs, Pool, { selectedRoles = roles, directLoopback = true } = {}) {
   const results=[];
-  for (const role of roles) {
+  for (const role of selectedRoles) {
     let pool,client,next,inTx=false;
     try {
       pool=new Pool(configs[role]);
       client=await pool.connect();
       await client.query('BEGIN READ ONLY'); inTx=true;
       const {rows:[catalog]}=await client.query(catalogSql,[groups,'crowdcast_'+role+'_runtime',tables]);
-      const catalogOk=verifyCatalog(catalog,role,configs[role]);
+      const catalogOk=verifyCatalog(catalog,role,configs[role],{directLoopback});
       results.push({name:role+' effective login privileges',ok:catalogOk});
       const {rows:[before]}=await client.query(stateSql);
       await client.query("SELECT set_config('crowdcast.location_id',$1,true)",['9007199254740993']);

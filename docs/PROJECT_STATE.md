@@ -1,6 +1,6 @@
 # CrowdCast — project state
 
-As of 2026-12-26; baseline main `fb4639c`, PR #57 merged. Confirm current
+As of 2026-12-26; baseline main `b64efc83`, PR #58 merged. Confirm current
 branch, PRs and CI before edits; this document is not live status.
 
 ## Completed
@@ -214,6 +214,72 @@ probes not verified; Render workspace not selected. Existing blueprint is
 not isolated staging and split pools remain local-only. Independent hosted
 role wiring, two-active-tenant flows, provider reconciliation, backup/rollback,
 real forecast accuracy and release approval remain open. No activation.
+
+PR #58 merged at `b64efc83`; code-head CI run 51905111800 passed.
+User-confirmed Windows targeted 7E.11 checks on `5428eb9`: 12/12 passed.
+7E.12.1: [isolated cloud staging database preparation](MODULE7E12_1_CLOUD_STAGING_PREPARATION.md).
+Read-only Render/Neon metadata review found existing manually deployed staging
+services and a production-derived Neon staging branch; the two audited
+endpoints are explicitly denied. Repository-only standalone offline plan and
+separately approved initialization path check exact direct TLS target,
+dedicated owner, empty catalog and no role collisions; atomic migrations,
+synthetic legacy fixture and least-privilege disabled role identities, with
+catalog postflight and rollback on failure. No credentials, Clerk binding,
+provider delivery, RLS switch or tenant activation. Targeted local: 19 mocked
+script tests passed (7 new), offline plan reports 12 migrations; all migration
+and grant files match merged main. No cloud write path executed. Real Neon
+PostgreSQL 18 SQL compatibility, approved new empty environment, role/login
+credentials, hosted runtime wiring and release evidence remain unverified.
+User-confirmed Windows on code head `e980336` (2026-12-26): offline plan
+reported 12 migrations, synthetic fixture, four grant groups and four disabled
+login roles; all 19 targeted script tests passed, zero failures or skips.
+PR #59 CI run 51907183113 passed on `e980336`. Full Windows regression on
+this head remains unreported. PR #59 is for code review only; no cloud
+provisioning, deployment, role activation or tenant release is authorized.
+Next: 7E.12.2 secure hosted runtime configuration (repository-only).
+
+PR #59 documentation-head CI run 51911793219 passed on `5d42fee`.
+7E.12.2: [secure hosted runtime configuration](MODULE7E12_2_HOSTED_RUNTIME_CONFIGURATION.md).
+Opt-in direct verified TLS role config, denied audited endpoints/owner/ambient
+credentials, separate API/platform pools after read-only catalog/scope
+preflight, hosted Clerk authorized parties, no ML redirect, dual-pool readiness.
+Dedicated API launcher starts no migrations or embedded worker; per-role
+verifier may check worker without starting it. Dedicated ML launcher uses
+verified read-only libpq connection and deliberately absent synthetic model,
+without training/bootstrap/refresh. Default production/local paths unchanged
+with hosted settings absent; Render startup configuration remains untouched.
+Targeted: 24 script tests passed (5 new), 19 backend tests / 4 suites passed,
+3 Python configuration/catalog mock tests passed. Offline plan passed. No
+actual cloud connection, provider changes, provisioning, delivery, deployment,
+model publication, RLS switch or activation. User-confirmed Windows on `58d1d23` (2026-12-26): offline plan returned no
+connection; 24/24 targeted script tests and 3/3 Python guard tests passed,
+zero failures/skips. PR #59 CI run 51912657908 passed on the same code head.
+Full Windows regression on this head remains unreported. Real PostgreSQL 18
+privileges/role enablement, model validation, hosted connections and complete
+release evidence still require approval. Next: 7E.12.3 controlled staging
+provisioning readiness; no cloud provisioning or activation approved.
+
+PR #59 documentation-head CI run 51913072619 passed on `dacefa6`.
+7E.12.3: [controlled staging provisioning readiness](MODULE7E12_3_CONTROLLED_PROVISIONING_READINESS.md).
+Offline-only review packet and blank example for five cumulative stages:
+target creation, initialization, credential enablement, deployment and
+hosted verification. Exact clean Git commit, distinct fresh evidence refs,
+zero incremental/one-time USD cost ceiling, quota attestation, denied
+existing Neon targets, exact audited Render service IDs and auto-deploy off.
+Completeness is never live evidence or approval; no apply mode. Operator
+runbook covers independent quota review, secure credential rotation,
+synthetic backup/restore and rollback, separately authorized deployment.
+Targeted script tests 33/33 passed (9 new including disposable local Git CLI
+checks); offline plan passed. User-confirmed Windows on `5dadbe0` (2026-12-26):
+offline plan listed five stages with four evidence entries each, zero
+incremental-cost ceiling and no cloud requests; all 33 targeted script tests
+passed, zero failures/skips. PR #59 CI run 51913760085 passed on `5dadbe0`.
+Full Windows regression remains unreported. Actual billing quota, new
+synthetic target, approval, backup and
+hosted evidence remain unverified. No cloud requests, provisioning, SQL,
+credentials, deployment, delivery, RLS switch or activation in this phase.
+Next: independently complete target-creation review and obtain separate
+approval before any cloud mutation; do not infer approval from this packet.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
