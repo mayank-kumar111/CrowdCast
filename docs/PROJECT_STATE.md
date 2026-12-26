@@ -230,7 +230,13 @@ script tests passed (7 new), offline plan reports 12 migrations; all migration
 and grant files match merged main. No cloud write path executed. Real Neon
 PostgreSQL 18 SQL compatibility, approved new empty environment, role/login
 credentials, hosted runtime wiring and release evidence remain unverified.
-Full Windows regression and new PR CI pending.
+User-confirmed Windows on code head `e980336` (2026-12-26): offline plan
+reported 12 migrations, synthetic fixture, four grant groups and four disabled
+login roles; all 19 targeted script tests passed, zero failures or skips.
+PR #59 CI run 51907183113 passed on `e980336`. Full Windows regression on
+this head remains unreported. PR #59 is for code review only; no cloud
+provisioning, deployment, role activation or tenant release is authorized.
+Next: 7E.12.2 secure hosted runtime configuration (repository-only).
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
