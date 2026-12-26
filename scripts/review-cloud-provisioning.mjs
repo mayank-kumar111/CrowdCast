@@ -45,7 +45,7 @@ function validTarget(t) {
     !text(host,/^ep-[a-z0-9-]+\.(?:[a-z0-9-]+\.){1,2}aws\.neon\.tech$/) ||
     /-pooler/.test(host.split('.')[0]) || forbidden.some(e=>host.split('.')[0]===e||host.split('.')[0].startsWith(e+'-')) ||
     !text(t.database,/^crowdcast_staging_cloud_[a-z0-9_]{1,32}$/) ||
-    t.owner!=='crowdcast_staging_owner')return false;
+    !['crowdcast_staging_owner','crowdcast_staging_migrator'].includes(t.owner))return false;
   return true;
 }
 function validRender(r){

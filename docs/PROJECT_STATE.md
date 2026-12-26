@@ -274,12 +274,27 @@ checks); offline plan passed. User-confirmed Windows on `5dadbe0` (2026-12-26):
 offline plan listed five stages with four evidence entries each, zero
 incremental-cost ceiling and no cloud requests; all 33 targeted script tests
 passed, zero failures/skips. PR #59 CI run 51913760085 passed on `5dadbe0`.
-Full Windows regression remains unreported. Actual billing quota, new
-synthetic target, approval, backup and
-hosted evidence remain unverified. No cloud requests, provisioning, SQL,
+User-confirmed full Windows regression on `1ecf81e`: 270 backend / 48 suites,
+31 ML, 83 script tests, 12 migrations, replay, disposable backup restore,
+frontend build and lint (9 warnings, 0 errors) passed. PR #59 merged at
+`ab2b8e1`; documentation-head CI passed (51914587346).
+Actual cloud backup and hosted evidence remain unverified. No cloud requests, provisioning, SQL,
 credentials, deployment, delivery, RLS switch or activation in this phase.
-Next: independently complete target-creation review and obtain separate
-approval before any cloud mutation; do not infer approval from this packet.
+7E.12.4: user-approved free independent Neon staging project created (no parent,
+PostgreSQL 18, 0.25 CU). No production clone or Render changes. User-confirmed
+free plan and current $0 billing; Render has no attached payment method.
+7E.12.5 read-only catalog probe: correct database and empty schema, no role
+collisions or sessions; managed initial owner has BYPASSRLS and REPLICATION,
+and two cloud_admin default ACLs. Initialization correctly blocked.
+7E.12.5A: [Neon compatibility and security hardening](MODULE7E12_5A_NEON_COMPATIBILITY.md).
+Repository-only restricted migrator path, exact provider ACL pattern, distinct
+read-only check token and transactional rollback, preserved runtime gates.
+37 targeted script tests passed (4 new); 87/87 broader script tests passed in
+scratch snapshot after restoring missing tracked UI dependency; offline plan passed. Actual PostgreSQL
+18 owner transfer/credential preparation and catalog checks, full Windows
+regression, cloud backup, initialization and hosted evidence remain open.
+Next: review this PR, separately authorize restricted owner preparation, then
+verify actual read-only preflight before any separately approved initialization.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:

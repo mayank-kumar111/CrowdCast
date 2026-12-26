@@ -115,3 +115,12 @@ test('offline CLI only reviews clean exact Git head, never echoes evidence, refu
     assert.equal(cli('--review',review).status,1);
   }finally{await rm(temp,{recursive:true,force:true});}
 });
+
+test('offline review recognizes dedicated migration owner but does not grant authority',()=>{
+  const p=packet('initialization');p.target.owner='crowdcast_staging_migrator';
+  const result=reviewPacket(p,options);
+  assert.equal(result.packet_complete,true);assert.equal(result.approval_granted,false);
+  assert.equal(result.provisioning_allowed,false);
+  p.target.owner='cloud_admin';
+  assert.ok(reviewPacket(p,options).missing.includes('reviewed_isolated_target'));
+});
