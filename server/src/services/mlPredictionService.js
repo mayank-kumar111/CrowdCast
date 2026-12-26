@@ -66,6 +66,7 @@ async function requestPrediction(features) {
   try {
     const response = await fetch(`${getMlApiUrl()}/predict`, {
       method: 'POST',
+      ...(process.env.CROWDCAST_CLOUD_STAGING_RUNTIME === '1' ? { redirect: 'error' } : {}),
       headers: {
         'Content-Type': 'application/json',
         ...(process.env.ML_API_KEY ? { 'X-ML-API-Key': process.env.ML_API_KEY } : {}),
@@ -114,6 +115,7 @@ async function requestPeakPeriods({ date, limit = 5, locationId = null } = {}) {
   try {
     const response = await fetch(`${getMlApiUrl()}/peak-periods?${params.toString()}`, {
       method: 'GET',
+      ...(process.env.CROWDCAST_CLOUD_STAGING_RUNTIME === '1' ? { redirect: 'error' } : {}),
       headers: {
         ...(process.env.ML_API_KEY ? { 'X-ML-API-Key': process.env.ML_API_KEY } : {}),
       },

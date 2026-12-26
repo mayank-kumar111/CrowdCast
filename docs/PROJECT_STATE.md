@@ -238,6 +238,23 @@ this head remains unreported. PR #59 is for code review only; no cloud
 provisioning, deployment, role activation or tenant release is authorized.
 Next: 7E.12.2 secure hosted runtime configuration (repository-only).
 
+PR #59 documentation-head CI run 51911793219 passed on `5d42fee`.
+7E.12.2: [secure hosted runtime configuration](MODULE7E12_2_HOSTED_RUNTIME_CONFIGURATION.md).
+Opt-in direct verified TLS role config, denied audited endpoints/owner/ambient
+credentials, separate API/platform pools after read-only catalog/scope
+preflight, hosted Clerk authorized parties, no ML redirect, dual-pool readiness.
+Dedicated API launcher starts no migrations or embedded worker; per-role
+verifier may check worker without starting it. Dedicated ML launcher uses
+verified read-only libpq connection and deliberately absent synthetic model,
+without training/bootstrap/refresh. Default production/local paths unchanged
+with hosted settings absent; Render startup configuration remains untouched.
+Targeted: 24 script tests passed (5 new), 19 backend tests / 4 suites passed,
+3 Python configuration/catalog mock tests passed. Offline plan passed. No
+actual cloud connection, provider changes, provisioning, delivery, deployment,
+model publication, RLS switch or activation. Full regression and updated PR
+CI pending. Real PostgreSQL 18 privileges/role enablement, model validation,
+hosted connections and complete release evidence still require approval.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions

@@ -1,6 +1,7 @@
 'use strict';
 
 const { Pool, types } = require('pg');
+const { hostedPoolConfig, enabled: cloudEnabled } = require('./cloudStagingConfig');
 
 // Override pg's default DATE parsing (OID 1082) so it returns the raw 'YYYY-MM-DD'
 // string instead of converting to a local JavaScript Date object (which causes timezone shifts).
@@ -29,7 +30,7 @@ function withoutSslMode(connectionString) {
 
 const connectionString = withoutSslMode(rawConnectionString);
 
-const pool = new Pool({
+const pool = new Pool(hostedPoolConfig('api') || {
   connectionString,
   // Neon certificates are publicly trusted, so normal TLS verification is
   // appropriate. This also makes hostname/certificate verification explicit.
@@ -40,7 +41,7 @@ const pool = new Pool({
 });
 
 pool.on('error', (err) => {
-  console.error('[DB] Unexpected pool error:', err.message);
+  console.error('[DB] Unexpected pool error:', cloudEnabled() ? 'Hosted staging connection unavailable.' : err.message);
 });
 
 /**

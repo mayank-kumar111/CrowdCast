@@ -9,6 +9,9 @@ from datetime import date as Date
 from pathlib import Path
 import secrets
 
+from ml.cloud_staging import require_hosted_ml_startup
+require_hosted_ml_startup()
+
 import psycopg2
 from ml.tenant_scope import bind_tenant, validate_location_id
 

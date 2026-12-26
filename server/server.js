@@ -28,13 +28,14 @@ const visitEventsRouter = require('./src/routes/visitEvents');
 const predictionsRouter = require('./src/routes/predictions');
 const errorHandler = require('./src/middleware/errorHandler');
 const { pool } = require('./src/db/pool');
-const { closePlatformPool } = require('./src/db/platformPool');
+const { closePlatformPool, db: platformDb } = require('./src/db/platformPool');
+const { enabled: cloudEnabled } = require('./src/db/cloudStagingConfig');
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 const clerkAuthMiddleware = process.env.NODE_ENV === 'test'
   ? (req, res, next) => next()
-  : clerkMiddleware();
+  : cloudEnabled() ? clerkMiddleware({ authorizedParties: [process.env.CLIENT_URL] }) : clerkMiddleware();
 
 app.use(helmet());
 app.use(cors({
@@ -60,6 +61,7 @@ app.get('/api/health', (req, res) => {
 app.get('/api/ready', async (req, res) => {
   try {
     await pool.query('SELECT 1');
+    if (cloudEnabled()) await platformDb.query('SELECT 1');
 
     return res.status(200).json({
       success: true,
@@ -72,7 +74,7 @@ app.get('/api/ready', async (req, res) => {
   } catch (error) {
     logger.error('api.readiness.database_unavailable', {
       requestId: req.requestId || null,
-      message: error.message,
+      message: cloudEnabled() ? 'Hosted staging database unavailable.' : error.message,
     });
 
     return res.status(503).json({
