@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
-import {cloudConfig,loadPlan,preflightMatches,initializeCloudStaging,grantsMatch} from '../prepare-cloud-staging.mjs';
+import {cloudConfig,loadPlan,preflightMatches,initializeCloudStaging,grantsMatch,checkCloudStaging,preflightSql} from '../prepare-cloud-staging.mjs';
 
 const pre='CROWDCAST_CLOUD_STAGING_';
 const host='ep-new-fixture-test.c-4.us-east-2.aws.neon.tech';
@@ -96,4 +96,47 @@ test('effective grants must deny elevated roles and cross-role access before com
     const f=fake({grants});await assert.rejects(initializeCloudStaging(f.client,cfg,plan));
     assert.equal(f.calls.at(-1).sql,'ROLLBACK');
   }
+});
+
+test('Neon admin remains blocked and restricted migrator requires exact identity and independent approval',async()=>{
+  const migrator='crowdcast_staging_migrator';
+  const e={...env,[pre+'OWNER_NAME']:migrator,[pre+'OWNER_DATABASE_URL']:env[pre+'OWNER_DATABASE_URL'].replace(user+':',migrator+':')};
+  const config=cloudConfig(e);
+  const row={...before,owner:migrator,login:migrator};
+  assert.equal(preflightMatches(row,config),true);
+  assert.equal(preflightMatches(before,config),false);
+  for(const failure of [{owner_ok:false},{default_acl_clean:false},{roles_absent:false}]){
+    const f=fake({preflight:{...row,...failure}});
+    await assert.rejects(initializeCloudStaging(f.client,config,plan));
+    assert.equal(f.calls.at(-1).sql,'ROLLBACK');
+    assert.ok(!f.calls.some(x=>/^CREATE|^REVOKE|^GRANT/.test(x.sql)));
+  }
+  assert.throws(()=>cloudConfig(e,'check'));
+  const checkEnv={...e,[pre+'APPROVAL']:'review-empty-synthetic-staging'};
+  assert.equal(cloudConfig(checkEnv,'check').user,migrator);
+  assert.throws(()=>cloudConfig(checkEnv));
+  assert.throws(()=>cloudConfig(checkEnv,'unknown'));
+});
+test('provider default ACL allowance is scoped to exact managed grantor, grantee, schema, kinds and privileges',()=>{
+  // Structural SQL regression checks; actual PostgreSQL catalog semantics
+  // require an independently authorized live/disposable database rehearsal.
+  for(const constraint of ["current_user='crowdcast_staging_migrator'","count(*) FROM pg_default_acl)=2",
+    "count(DISTINCT defaclobjtype) FROM pg_default_acl)=2","pg_get_userbyid(a.defaclrole)='cloud_admin'",
+    "n.nspname='public'","a.defaclobjtype IN ('r','S')","aclexplode(a.defaclacl)",
+    "pg_get_userbyid(x.grantor)<>'cloud_admin'","pg_get_userbyid(x.grantee)<>'neon_superuser'",
+    'NOT x.is_grantable',"ARRAY['DELETE','INSERT','MAINTAIN','SELECT','TRUNCATE','UPDATE']",
+    "ARRAY['SELECT','UPDATE','USAGE']",'r.rolbypassrls','r.rolreplication','r.rolcreatedb',
+    'pg_auth_members m WHERE m.member=r.oid']) assert.ok(preflightSql.includes(constraint),constraint);
+});
+test('read-only check always rolls back, never creates roles or objects, and reports blocked gates',async()=>{
+  for(const expected of [true,false]){
+    const f=fake({preflight:{...before,owner_ok:expected,default_acl_clean:expected}});
+    const result=await checkCloudStaging(f.client,cfg);
+    assert.equal(result.ready,expected);assert.equal(result.identity,true);
+    assert.equal(result.checks.owner_ok,expected);assert.equal(result.checks.default_acl_clean,expected);
+    assert.deepEqual(f.calls.map(x=>x.sql),['BEGIN READ ONLY',preflightSql,'ROLLBACK']);
+  }
+  const f=fake({failAt:'AS owner_ok'});
+  await assert.rejects(checkCloudStaging(f.client,cfg));
+  assert.equal(f.calls.at(-1).sql,'ROLLBACK');
 });
