@@ -270,8 +270,12 @@ Completeness is never live evidence or approval; no apply mode. Operator
 runbook covers independent quota review, secure credential rotation,
 synthetic backup/restore and rollback, separately authorized deployment.
 Targeted script tests 33/33 passed (9 new including disposable local Git CLI
-checks); offline plan passed. Full Windows regression and current PR CI
-pending. Actual billing quota, new synthetic target, approval, backup and
+checks); offline plan passed. User-confirmed Windows on `5dadbe0` (2026-12-26):
+offline plan listed five stages with four evidence entries each, zero
+incremental-cost ceiling and no cloud requests; all 33 targeted script tests
+passed, zero failures/skips. PR #59 CI run 51913760085 passed on `5dadbe0`.
+Full Windows regression remains unreported. Actual billing quota, new
+synthetic target, approval, backup and
 hosted evidence remain unverified. No cloud requests, provisioning, SQL,
 credentials, deployment, delivery, RLS switch or activation in this phase.
 Next: independently complete target-creation review and obtain separate
