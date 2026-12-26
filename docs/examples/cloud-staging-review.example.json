@@ -1,0 +1,34 @@
+{
+  "schema_version": 1,
+  "stage": "target_creation",
+  "reviewed_commit": null,
+  "budget": {
+    "incremental_monthly_cents": null,
+    "one_time_cents": null,
+    "quota_fits": null
+  },
+  "target": null,
+  "render": null,
+  "evidence": {
+    "quota_cost_review": null,
+    "provider_inventory": null,
+    "synthetic_isolation_plan": null,
+    "rollback_plan": null,
+    "new_target_metadata": null,
+    "owner_and_empty_catalog_review": null,
+    "services_disconnected": null,
+    "initializer_review": null,
+    "initializer_transaction_evidence": null,
+    "disabled_role_inventory": null,
+    "backup_restore_evidence": null,
+    "credential_rotation_review": null,
+    "actual_role_login_scope_evidence": null,
+    "test_clerk_identity_mapping": null,
+    "render_service_config_review": null,
+    "startup_rollback_review": null,
+    "staging_deployment_evidence": null,
+    "api_and_ml_health_evidence": null,
+    "workers_and_provider_writes_off": null,
+    "independent_operator_review": null
+  }
+}
