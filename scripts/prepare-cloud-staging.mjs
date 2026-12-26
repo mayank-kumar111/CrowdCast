@@ -20,18 +20,22 @@ const approvedMigrations = [
 // their pooler and compute-specific host variants.
 const forbiddenEndpoints = ['ep-frosty-sound-axbsjoef','ep-solitary-mode-ax285iot'];
 const confirmation = 'initialize-empty-synthetic-staging';
+const migrator = 'crowdcast_staging_migrator';
+const owners = ['crowdcast_staging_owner',migrator];
+const reviewConfirmation = 'review-empty-synthetic-staging';
 
-export function cloudConfig(env=process.env) {
+export function cloudConfig(env=process.env,mode='apply') {
+  if (!['apply','check'].includes(mode)) throw new Error('Invalid mode.');
   const host=env[prefix+'REVIEWED_DIRECT_HOST'];
   const database=env[prefix+'DATABASE_NAME'];
   const user=env[prefix+'OWNER_NAME'];
-  if (env[prefix+'APPROVAL']!==confirmation ||
+  if (env[prefix+'APPROVAL']!==(mode==='check'?reviewConfirmation:confirmation) ||
       env[prefix+'FRESH_NONPRODUCTION_CONFIRMED']!=='yes' ||
       !/^ep-[a-z0-9-]+\.(?:[a-z0-9-]+\.){1,2}aws\.neon\.tech$/.test(host||'') ||
       host.split('.')[0].includes('-pooler') ||
       forbiddenEndpoints.some(e=>host.split('.')[0]===e || host.split('.')[0].startsWith(e+'-')) ||
       !/^crowdcast_staging_cloud_[a-z0-9_]{1,32}$/.test(database||'') ||
-      user!=='crowdcast_staging_owner')
+      !owners.includes(user))
     throw new Error('Reviewed fresh direct staging endpoint, dedicated database/owner and explicit approval required.');
   let url;
   try { url=new URL(env[prefix+'OWNER_DATABASE_URL']); } catch { throw new Error('Invalid owner connection.'); }
@@ -66,9 +70,10 @@ export async function loadPlan() {
 
 // Reject nonempty/cloned schemas, existing runtime groups, unexpected sibling
 // application databases, or mismatched/privileged owner before any DDL.
-const preflightSql=`SELECT current_database() AS database, current_user AS owner, session_user AS login,
+export const preflightSql=`SELECT current_database() AS database, current_user AS owner, session_user AS login,
   d.datdba = r.oid AND r.rolcanlogin AND r.rolcreaterole
-    AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolreplication) AS owner_ok,
+    AND NOT (r.rolsuper OR r.rolbypassrls OR r.rolreplication OR r.rolcreatedb)
+    AND NOT EXISTS (SELECT 1 FROM pg_auth_members m WHERE m.member=r.oid) AS owner_ok,
   NOT EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
     WHERE n.nspname NOT LIKE 'pg_%' AND n.nspname <> 'information_schema') AND
   NOT EXISTS (SELECT 1 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
@@ -78,16 +83,50 @@ const preflightSql=`SELECT current_database() AS database, current_user AS owner
   NOT EXISTS (SELECT 1 FROM pg_namespace n WHERE n.nspname NOT LIKE 'pg_%'
     AND n.nspname NOT IN ('public','information_schema')) AS empty_schema,
   NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname::text=ANY($1::text[])) AS roles_absent,
-  NOT EXISTS (SELECT 1 FROM pg_default_acl) AS default_acl_clean,
+  (NOT EXISTS (SELECT 1 FROM pg_default_acl) OR (
+    current_user='crowdcast_staging_migrator' AND
+    (SELECT count(*) FROM pg_default_acl)=2 AND
+    (SELECT count(DISTINCT defaclobjtype) FROM pg_default_acl)=2 AND
+    NOT EXISTS (
+      SELECT 1 FROM pg_default_acl a
+      LEFT JOIN pg_namespace n ON n.oid=a.defaclnamespace
+      WHERE NOT COALESCE(
+        pg_get_userbyid(a.defaclrole)='cloud_admin' AND n.nspname='public' AND
+        a.defaclobjtype IN ('r','S') AND
+        NOT EXISTS (SELECT 1 FROM aclexplode(a.defaclacl) x
+          WHERE pg_get_userbyid(x.grantor)<>'cloud_admin'
+            OR pg_get_userbyid(x.grantee)<>'neon_superuser' OR NOT x.is_grantable) AND
+        ARRAY(SELECT x.privilege_type FROM aclexplode(a.defaclacl) x ORDER BY x.privilege_type)
+          = CASE a.defaclobjtype WHEN 'r' THEN
+            ARRAY['DELETE','INSERT','MAINTAIN','SELECT','TRUNCATE','UPDATE']::text[]
+          WHEN 'S' THEN ARRAY['SELECT','UPDATE','USAGE']::text[] END,
+        false)
+    )
+  )) AS default_acl_clean,
   NOT EXISTS (SELECT 1 FROM pg_database WHERE NOT datistemplate
     AND datname NOT IN ('postgres',current_database())) AS isolated_database,
   NOT EXISTS (SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid()) AS no_other_sessions
   FROM pg_database d JOIN pg_roles r ON r.rolname=current_user
   WHERE d.datname=current_database()`;
 
+// Provider ACL exception is limited to exact cloud_admin defaults, never
+// defaults defined for the migration owner, PUBLIC or a runtime role.
 export function preflightMatches(row,config) {
-  return row?.database===config.database && row.owner===config.user && row.login===config.user &&
+  return owners.includes(config.user) && row?.database===config.database && row.owner===config.user && row.login===config.user &&
     ['owner_ok','empty_schema','roles_absent','default_acl_clean','isolated_database','no_other_sessions'].every(k=>row[k]===true);
+}
+
+export async function checkCloudStaging(client,config) {
+  await client.query('BEGIN READ ONLY');
+  try {
+    const {rows:[row]}=await client.query(preflightSql,[names]);
+    return {ready:preflightMatches(row,config),
+      checks:Object.fromEntries(['owner_ok','empty_schema','roles_absent','default_acl_clean','isolated_database','no_other_sessions']
+        .map(k=>[k,row?.[k]===true])),
+      identity:row?.database===config.database && row?.owner===config.user && row?.login===config.user};
+  } finally {
+    await client.query('ROLLBACK');
+  }
 }
 
 const seedSql=`WITH s AS (
@@ -202,20 +241,28 @@ if (isMain(import.meta.url)) {
   let client;
   try {
     const args=process.argv.slice(2);
-    if (args.length>1 || (args.length && !['--plan','--apply'].includes(args[0]))) throw new Error('Unknown mode.');
+    if (args.length>1 || (args.length && !['--plan','--apply','--check'].includes(args[0]))) throw new Error('Unknown mode.');
     const plan=await loadPlan();
-    if (args[0]!=='--apply') {
+    if (!args.length || args[0]==='--plan') {
       console.log('OFFLINE PLAN | '+plan.migrations.length+' migrations, synthetic fixture, 4 grant groups, 4 disabled login roles.');
       console.log('No connection, credentials, tenant binding, provider delivery or deployment.');
     } else {
-      const config=cloudConfig();
+      const config=cloudConfig(process.env,args[0]==='--check'?'check':'apply');
       // No dotenv or inherited libpq settings; explicit TLS and connection data.
       for (const k of Object.keys(process.env)) if (/^PG/i.test(k)) delete process.env[k];
       const {Client}=createRequire(new URL('../server/package.json',import.meta.url))('pg');
       client=new Client(config);
       await client.connect();
-      await initializeCloudStaging(client,config,plan);
-      console.log('Initialized synthetic staging. Runtime roles remain NOLOGIN; no tenant binding, RLS or delivery change.');
+      if (args[0]==='--check') {
+        const result=await checkCloudStaging(client,config);
+        for (const [key,ok] of Object.entries({identity:result.identity,...result.checks}))
+          console.log((ok?'PASS':'BLOCKED')+' | '+key);
+        console.log('Read-only preflight; no initialization or authorization.');
+        if (!result.ready) process.exitCode=1;
+      } else {
+        await initializeCloudStaging(client,config,plan);
+        console.log('Initialized synthetic staging. Runtime roles remain NOLOGIN; no tenant binding, RLS or delivery change.');
+      }
     }
   } catch {
     console.error('Cloud staging preparation refused or failed. Check approved target, empty schema, role inventory and transaction outcome; do not retry blindly.');
