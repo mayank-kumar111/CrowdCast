@@ -153,7 +153,7 @@ export default function StaffDashboard() {
           </div>
           <div className="dashboard-toolbar__account">
             <span>
-              {authState?.organization_role || 'Staff'} · {authState?.organization_slug || 'CrowdCast'}
+              {authState?.organization_role || 'Staff'} · {authState?.organization_slug || 'VenueDrishti'}
             </span>
             {authState?.organization_role === 'org:admin' ? (
               <span className="dashboard-admin-actions">

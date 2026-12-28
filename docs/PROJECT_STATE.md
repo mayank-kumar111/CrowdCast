@@ -416,6 +416,15 @@ Frontend snapshot: 18 UI tests (7 new), build, lint 8 historical warnings
 and zero errors; latest PR CI, full local regression and live browser/ML
 smoke pending. Hosted release remains blocked.
 
+VenueDrishti rebrand (2026-12-28): product-facing shell, metadata, logo/favicon,
+CSV filenames, new notification template signature and README updated on the
+existing Module 10 branch. See [brand/migration plan](VENUEDRISHTI_BRAND.md).
+Repository and runtime identifiers retained; no cloud/provider changes, merge,
+deployment, domain registration, RLS or tenant activation. Snapshot checks passed: four isolated notification templates, three JS syntax
+checks, SVG parse and metadata check. Full frontend/Jest checks could not run
+locally (dependencies not cached); new SSR and Jest tests await CI. Prior
+Module 10 code-head CI 52256562964 passed, not evidence for this rebrand.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions

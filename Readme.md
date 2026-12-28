@@ -1,6 +1,8 @@
-# CrowdCast — Science Express Visitor Management System
+# VenueDrishti — AI-Powered Crowd Forecasting and Smart Venue Management Platform
 
-CrowdCast is a full-stack visitor management and crowd-intelligence platform for a Science Express / science exhibition environment.
+VenueDrishti (formerly CrowdCast) is a full-stack visitor management and crowd-intelligence platform. Science Express remains the current legacy venue; multi-tenant hosted activation remains gated.
+
+**Predict Crowds. Empower Venues.** See the [brand and migration plan](docs/VENUEDRISHTI_BRAND.md). The repository and operational identifiers still use CrowdCast intentionally.
 
 It manages the visitor lifecycle from **slot booking and capacity control** through **QR ticketing, staff entry/exit tracking, live crowd monitoring, visitor-flow prediction, analytics, and asynchronous email notifications**.
 

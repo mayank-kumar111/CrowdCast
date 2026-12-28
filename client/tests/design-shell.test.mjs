@@ -5,12 +5,13 @@ import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
 
-let server, Header, Home, PlatformAccessContext;
+let server, Header, Footer, Home, PlatformAccessContext;
 before(async () => {
   // Render the actual JSX without a browser, Clerk session, or backend.
   server = await createServer({ configFile: false, appType: 'custom',
     esbuild: { jsx: 'automatic' }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
   ({ default: Header } = await server.ssrLoadModule('/src/components/layout/Header.jsx'));
+  ({ default: Footer } = await server.ssrLoadModule('/src/components/layout/Footer.jsx'));
   ({ default: Home } = await server.ssrLoadModule('/src/pages/Home.jsx'));
   ({ PlatformAccessContext } = await server.ssrLoadModule('/src/components/auth/platformAccessContext.js'));
 });
@@ -42,4 +43,15 @@ test('home retains a single meaningful heading and all booking actions', () => {
     assert.ok(html.includes(`href="${path}"`), path);
   assert.match(html, /Free entry/);
   assert.match(html, /Digital QR code/);
+});
+
+test('shell uses VenueDrishti branding while retaining Science Express venue identity', () => {
+  const header = render(Header);
+  const footer = render(Footer);
+  assert.match(header, /aria-label="VenueDrishti home"/);
+  assert.match(header, /src="\/favicon\.svg"/);
+  assert.match(header, /Science Express/);
+  assert.match(footer, /VenueDrishti/);
+  assert.match(footer, /Science Express/);
+  assert.doesNotMatch(header + footer, /CrowdCast/);
 });

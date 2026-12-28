@@ -4,44 +4,46 @@ const { withOperationalTransaction, tenantQuery } = require('../db/transaction')
 const { operationalScope: locationScope } = require('../db/locationScope');
 
 const venueName = booking => booking.venue_name || 'Science Express';
+// Brand only newly created message bodies; persisted outbox payloads and keys stay immutable.
+const brandedMessage = lines => [...lines, '', '— VenueDrishti'].join('\n');
 
 const EVENT_CONFIG = {
   booking_confirmed: {
     subject: (booking) => `${venueName(booking)} booking confirmed — ${booking.booking_ref}`,
-    message: (booking) => [
+    message: (booking) => brandedMessage([
       `Your ${venueName(booking)} visit has been successfully booked.`,
       `Visit date: ${booking.slot_date}`,
       `Time slot: ${String(booking.slot_start_time).slice(0, 5)} – ${String(booking.slot_end_time).slice(0, 5)}`,
       `Visitors: ${booking.visitor_count}`,
       `Booking reference: ${booking.booking_ref}`,
       `Confirmation code: ${booking.confirmation_code}`,
-    ].join('\n'),
+    ]),
   },
   booking_cancelled: {
     subject: (booking) => `${venueName(booking)} booking cancelled — ${booking.booking_ref}`,
-    message: (booking) => [
+    message: (booking) => brandedMessage([
       `Your ${venueName(booking)} booking has been cancelled.`,
       `Booking reference: ${booking.booking_ref}`,
       `Confirmation code: ${booking.confirmation_code}`,
-    ].join('\n'),
+    ]),
   },
   booking_rescheduled: {
     subject: (booking) => `${venueName(booking)} booking rescheduled — ${booking.booking_ref}`,
-    message: (booking) => [
+    message: (booking) => brandedMessage([
       `Your ${venueName(booking)} booking has been moved to a new time slot.`,
       `Visit date: ${booking.slot_date}`,
       `Time slot: ${String(booking.slot_start_time).slice(0, 5)} – ${String(booking.slot_end_time).slice(0, 5)}`,
       `Booking reference: ${booking.booking_ref}`,
       `Confirmation code: ${booking.confirmation_code}`,
-    ].join('\n'),
+    ]),
   },
   booking_management_link: {
     subject: (booking) => `Your secure ${venueName(booking)} booking link — ${booking.booking_ref}`,
-    message: (booking) => [
+    message: (booking) => brandedMessage([
       `You requested a secure link to view or manage your ${venueName(booking)} booking.`,
       `Booking reference: ${booking.booking_ref}`,
       'If you did not request this email, ignore it. Do not forward the secure link.',
-    ].join('\n'),
+    ]),
   },
 };
 
