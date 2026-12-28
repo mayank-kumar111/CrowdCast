@@ -19,11 +19,11 @@ export default function VenueDirectory() {
     <div className="page-header-section"><h1 className="page-title">Explore venues</h1><p className="muted">Choose a venue to view availability and book your visit.</p></div>
     {!current ? <LoadingState text="Loading venues…" /> : current.error ? <ErrorState text={current.error} onRetry={() => setRefresh(n => n + 1)} /> :
       current.venues.length === 0 ? <EmptyState title="No venues available" text="Check back later." /> :
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))', gap: 'var(--space-4)' }}>
-          {current.venues.map(venue => <article className="card" key={venue.slug}>
+        <div className="venue-grid">
+          {current.venues.map(venue => <article className="card venue-card" key={venue.slug}>
             <h2 className="card__title">{venue.name}</h2>
             {(venue.city || venue.country_code) && <p className="muted">{[venue.city, venue.country_code].filter(Boolean).join(', ')}</p>}
-            <Link className="btn btn--primary" style={{ marginTop: 'var(--space-4)' }} to={venuePath(venue.slug)}>View slots and book</Link>
+            <Link className="btn btn--primary venue-card__action" to={venuePath(venue.slug)}>View slots and book</Link>
           </article>)}
         </div>}
   </div></main>;

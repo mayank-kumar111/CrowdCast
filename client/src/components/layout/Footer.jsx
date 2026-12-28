@@ -9,7 +9,7 @@ export default function Footer() {
       <div className="container">
         <div className="site-footer__inner">
           <div>
-            <p className="site-footer__brand-name">Science Express</p>
+            <p className="site-footer__brand-name">CrowdCast · Science Express</p>
             <p className="site-footer__desc">
               A mobile science exhibition by the Ministry of Science &amp; Technology,
               Government of India. Plan your visit and book your slot online.
@@ -38,7 +38,7 @@ export default function Footer() {
         </div>
 
         <div className="site-footer__bottom">
-          <p>© {year} Science Express Visitor Management System · B.Tech Final Year Project, SKIT Jaipur</p>
+          <p>© {year} CrowdCast · B.Tech Final Year Project, SKIT Jaipur</p>
         </div>
       </div>
     </footer>

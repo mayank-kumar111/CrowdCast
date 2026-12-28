@@ -106,6 +106,9 @@ jobs:
       - name: Lint frontend
         run: npm run lint
 
+      - name: Test rendered navigation and visitor shell
+        run: npm run test:ui
+
       - name: Build frontend
         run: npm run build
 

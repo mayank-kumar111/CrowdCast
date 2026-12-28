@@ -375,6 +375,19 @@ Module 8 design-system development while retaining Module 7E hosted
 release blockers. Do not claim multi-tenant activation or hosted recovery.
 Documentation-only; reuse prior verified code-head regression evidence.
 
+Module 8 first visual increment: [design system and visitor UX](MODULE8_DESIGN_SYSTEM.md).
+PR #63 merged at `a295666`. Original slate/teal visual system, system
+typography, responsive grouped navigation, existing fail-closed platform
+link, legacy Science Express home, venue cards, shared forms/metrics/table
+styling, skip link, keyboard Escape, reduced motion and print. Existing
+routes, API, auth, publication, booking and scanner semantics unchanged;
+no extra dependencies. Snapshot: three rendered-markup tests, lint
+(9 historical warnings, 0 errors) and frontend build passed. Local browser
+smoke blocked by missing Chromium binary; interaction/layout verification
+pending on Windows. Frontend CI runs the three new tests in its existing
+job. No hosted runtime/deployment/tenant changes. Next: browser feedback
+and refinement; then Module 9 published venue discovery.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions
