@@ -1,114 +1,58 @@
-import React from 'react';
 import { Link } from 'react-router-dom';
+
+const bookingOptions = [
+  { to: '/register', type: 'Individual / family', title: 'Book an individual visit', description: 'Choose a date and time for yourself or a group of up to 50 visitors.', action: 'Book an individual visit' },
+  { to: '/school-register', type: 'Schools / institutions', title: 'Organize a school visit', description: 'Reserve a group slot with student and accompanying staff details.', action: 'Book a school group' },
+  { to: '/my-booking', type: 'Existing reservations', title: 'Manage your booking', description: 'Find your booking, view your ticket, or check cancellation and rescheduling options.', action: 'Find my booking' },
+];
 
 export default function Home() {
   return (
-    <main className="page-main">
-      {/* ── Introduction ─────────────────────────────────────── */}
-      <section className="home-intro">
-        <div className="container">
-          <p className="home-intro__eyebrow">Indian Railways · Ministry of Science &amp; Technology</p>
-          <h1 className="home-intro__title">
-            Welcome to Science Express — Book Your Visit
-          </h1>
-          <p className="home-intro__desc">
-            Science Express is a unique mobile science exhibition travelling across India
-            aboard a specially designed train. Reserve your visit slot in advance to explore
-            interactive science exhibits, hands-on demonstrations, and educational displays
-            for all age groups.
-          </p>
-          <div className="home-intro__actions">
-            <Link to="/register" className="btn btn--primary btn--lg">
-              Book an Individual Visit
-            </Link>
-            <Link to="/school-register" className="btn btn--secondary btn--lg">
-              School Group Booking
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* ── Quick info ────────────────────────────────────────── */}
-      <section aria-label="Exhibition information">
-        <div className="container">
-          <div className="home-info">
-            <div className="info-card">
-              <p className="info-card__label">Exhibition Type</p>
-              <p className="info-card__value">Free Entry</p>
-              <p className="info-card__sub">No ticket charges. Slot booking is mandatory.</p>
-            </div>
-            <div className="info-card">
-              <p className="info-card__label">Visitor Types</p>
-              <p className="info-card__value">All Ages</p>
-              <p className="info-card__sub">Individuals, families, and school groups welcome.</p>
-            </div>
-            <div className="info-card">
-              <p className="info-card__label">Group Bookings</p>
-              <p className="info-card__value">Schools</p>
-              <p className="info-card__sub">Dedicated group booking flow for educational institutions.</p>
-            </div>
-            <div className="info-card">
-              <p className="info-card__label">Digital Ticket</p>
-              <p className="info-card__value">QR Code</p>
-              <p className="info-card__sub">Receive a digital ticket with QR code after booking.</p>
+    <main className="page-main home-page">
+      <div className="container">
+        <section className="visit-hero" aria-labelledby="visit-heading">
+          <div className="visit-hero__content">
+            <p className="visit-hero__venue">Science Express · Visitor booking</p>
+            <h1 id="visit-heading">Plan your next<br className="hero-break" /> science adventure.</h1>
+            <p className="visit-hero__description">
+              Discover interactive science exhibits and hands-on learning aboard Science Express.
+              Find a venue, choose an available time, and book your visit in advance.
+            </p>
+            <div className="visit-hero__actions">
+              <Link to="/venues" className="btn btn--lg hero-primary">Explore venues <span aria-hidden="true">→</span></Link>
+              <Link to="/slots" className="btn btn--lg hero-secondary">Check availability</Link>
             </div>
           </div>
-        </div>
-      </section>
-
-      {/* ── Booking options ────────────────────────────────────── */}
-      <section className="home-booking" aria-labelledby="booking-heading">
-        <div className="container">
-          <h2 className="home-booking__heading" id="booking-heading">How to Book</h2>
+          <aside className="visit-guide" aria-labelledby="visit-guide-heading">
+            <h2 id="visit-guide-heading">Before you visit</h2>
+            <dl className="visit-guide__facts">
+              <div><dt>Admission</dt><dd>Free entry</dd></div>
+              <div><dt>Who can visit</dt><dd>All ages</dd></div>
+              <div><dt>Entry ticket</dt><dd>Digital QR code</dd></div>
+            </dl>
+            <p>Advance slot booking is required. Bring your digital ticket when you arrive.</p>
+          </aside>
+        </section>
+        <section className="home-booking" aria-labelledby="booking-heading">
+          <div className="booking-heading">
+            <div>
+              <h2 className="home-booking__heading" id="booking-heading">Choose how to visit</h2>
+              <p>Book a Science Express visit or return to an existing reservation.</p>
+            </div>
+            <Link to="/slots" className="text-link">Browse all slots <span aria-hidden="true">→</span></Link>
+          </div>
           <div className="booking-option-grid">
-            <Link to="/register" className="booking-option">
-              <span className="booking-option__tag">Individual / Family</span>
-              <h3 className="booking-option__title">Visit as an Individual</h3>
-              <p className="booking-option__desc">
-                Register your name, contact details, and preferred date and time.
-                Choose an available slot and receive a confirmed digital ticket with a QR code.
-                Suitable for individuals and families of up to 50 visitors.
-              </p>
-              <span className="booking-option__cta">Register now →</span>
-            </Link>
-
-            <Link to="/school-register" className="booking-option">
-              <span className="booking-option__tag">School / Institution</span>
-              <h3 className="booking-option__title">School Group Visit</h3>
-              <p className="booking-option__desc">
-                Book a group visit for your school with a dedicated group registration form.
-                Provide student count, accompanying staff count, and preferred slot.
-                Receive a group booking confirmation with a QR code for entry.
-              </p>
-              <span className="booking-option__cta">Register school group →</span>
-            </Link>
-
-            <Link to="/my-booking" className="booking-option">
-              <span className="booking-option__tag">Manage</span>
-              <h3 className="booking-option__title">Find Your Booking</h3>
-              <p className="booking-option__desc">
-                Already registered? Look up your booking using the booking reference you received.
-                View your ticket, check status, or cancel/reschedule your visit from this page.
-              </p>
-              <span className="booking-option__cta">Look up booking →</span>
-            </Link>
+            {bookingOptions.map(option => (
+              <article key={option.to} className="booking-option">
+                <p className="booking-option__tag">{option.type}</p>
+                <h3 className="booking-option__title">{option.title}</h3>
+                <p className="booking-option__desc">{option.description}</p>
+                <Link className="booking-option__cta" to={option.to}>{option.action} <span aria-hidden="true">→</span></Link>
+              </article>
+            ))}
           </div>
-        </div>
-      </section>
-
-      {/* ── Slot availability ─────────────────────────────────── */}
-      <section style={{ paddingBottom: 'var(--space-12)', borderTop: '1px solid var(--color-border)' }}>
-        <div className="container" style={{ paddingTop: 'var(--space-10)' }}>
-          <h2 className="home-booking__heading">Check Available Slots</h2>
-          <p style={{ color: 'var(--color-text-muted)', marginBottom: 'var(--space-5)', fontSize: 'var(--text-base)' }}>
-            View slot availability before booking. Slots showing &ldquo;Almost Full&rdquo; have limited
-            seats remaining — book soon.
-          </p>
-          <Link to="/slots" className="btn btn--secondary">
-            View slot availability
-          </Link>
-        </div>
-      </section>
+        </section>
+      </div>
     </main>
   );
 }

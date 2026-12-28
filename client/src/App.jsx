@@ -68,7 +68,9 @@ export default function App() {
     <BrowserRouter>
       <PlatformAccessProvider>
         <div className="page-shell">
+          <a className="skip-link" href="#main-content">Skip to main content</a>
           <Header />
+          <div className="page-content" id="main-content" tabIndex={-1}>
           <Suspense fallback={<RouteLoading />}>
             <Routes>
               <Route path="/" element={<Home />} />
@@ -96,6 +98,7 @@ export default function App() {
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>
+          </div>
           <Footer />
         </div>
       </PlatformAccessProvider>
