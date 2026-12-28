@@ -1892,7 +1892,7 @@ html { scroll-padding-top: calc(var(--header-height) + 16px); }
 .availability-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin: 0 0 20px; }
 .slot-filter-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
 .slot-filter-bar label { display: flex; gap: 9px; align-items: center; font-weight: 600; min-height: 44px; }
-.slot-filter-bar input { accent-color: var(--color-primary); width: 18px; height: 18px; }
+.slot-filter-bar input[type="checkbox"] { accent-color: var(--color-primary); width: 18px; height: 18px; }
 .venue-slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--space-4); }
 @media (max-width: 900px) {
   .discovery-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1913,3 +1913,14 @@ html { scroll-padding-top: calc(var(--header-height) + 16px); }
 .forecast-track { background: var(--color-border); border-radius: var(--radius-sm); height: 12px; overflow: hidden; }
 .forecast-fill { height: 100%; background: var(--color-primary); }
 .forecast-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-4); }
+
+
+/* Keep staff shortcuts separate from the account/date toolbar. */
+.dashboard-quick-actions { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 var(--space-5); }
+.forecast-controls { display: flex; align-items: flex-end; flex-wrap: wrap; gap: var(--space-4); margin: var(--space-4) 0; }
+.forecast-controls .form-field { flex: 0 1 16rem; min-width: 0; }
+.forecast-controls .form-input { width: 100%; min-height: 44px; }
+@media (max-width: 540px) {
+  .dashboard-quick-actions > .btn { flex: 1 1 100%; }
+  .forecast-controls .form-field, .forecast-controls > .btn { flex: 1 1 100%; }
+}

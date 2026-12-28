@@ -1,5 +1,6 @@
 import { after,before,test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { createServer } from 'vite';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
@@ -45,10 +46,10 @@ test('accuracy verifies observed coverage, baseline relation, and null absent me
   assert.equal(accuracyEvidence(empty),empty);
   for(const data of [{...observed,unobserved_slots:2},{...observed,model_beats_baseline:false},{...observed,model_mae:null},{...empty,model_mae:0}]) assert.equal(accuracyEvidence(data),null);
 });
-let server,PeakEvidence,AccuracyEvidence;
+let server,PeakEvidence,AccuracyEvidence,ForecastDateControls;
 before(async()=>{
   server=await createServer({configFile:false,appType:'custom',esbuild:{jsx:'automatic'},server:{middlewareMode:true,hmr:false,ws:false,watch:null}});
-  ({PeakEvidence,AccuracyEvidence}=await server.ssrLoadModule('/src/pages/PredictionDashboard.jsx'));
+  ({PeakEvidence,AccuracyEvidence,ForecastDateControls}=await server.ssrLoadModule('/src/pages/PredictionDashboard.jsx'));
 });
 after(async()=>{await server?.close();});
 test('peak markup shows reviewed values and withholds unready estimates',()=>{
@@ -66,4 +67,15 @@ test('accuracy markup distinguishes no scans from measured zero and describes sa
   const no=renderToStaticMarkup(h(AccuracyEvidence,{data:empty}));
   assert.match(no,/No observed attendance to evaluate/);
   assert.doesNotMatch(no,/Model MAE/);
+});
+
+test('forecast date input remains a labeled full-size date control, not a checkbox',()=>{
+  const html=renderToStaticMarkup(h(ForecastDateControls,{date,busy:false,onDateChange(){},onRefresh(){}}));
+  assert.match(html,/class="forecast-controls"/);
+  assert.match(html,/for="forecast-date"/);
+  assert.match(html,/type="date"/);
+  assert.match(html,/value="2026-12-30"/);
+  const css=readFileSync(new URL('../src/styles/global.css',import.meta.url),'utf8');
+  assert.doesNotMatch(css,/\.slot-filter-bar\s+input\s*\{/);
+  assert.match(css,/\.slot-filter-bar input\[type="checkbox"\]/);
 });

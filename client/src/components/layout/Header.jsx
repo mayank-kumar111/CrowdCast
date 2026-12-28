@@ -12,6 +12,7 @@ const PUBLIC_LINKS = [
 const STAFF_LINKS = [
   { to: '/staff/dashboard', label: 'Staff dashboard' },
   { to: '/staff/scanner', label: 'Staff scanner' },
+  { to: '/staff/predictions', label: 'Crowd forecasting' },
 ];
 
 export default function Header() {

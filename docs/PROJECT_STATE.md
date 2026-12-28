@@ -425,6 +425,21 @@ checks, SVG parse and metadata check. Full frontend/Jest checks could not run
 locally (dependencies not cached); new SSR and Jest tests await CI. Prior
 Module 10 code-head CI 52256562964 passed, not evidence for this rebrand.
 
+Module 10 navigation follow-up (2026-12-28): user Windows regression on
+`6e4c268` confirmed 18 UI tests, 8 lint warnings/zero errors and build;
+code-head CI 52256562964 passed. Local screenshots show two open slots
+with 125 remaining seats ranked 75 then 50; duplicate-slot protection
+responded and unavailable ML service was truthfully flagged. Forecast
+date input was squeezed by a shared checkbox CSS rule; staff shortcuts
+were absent. Follow-up retains VenueDrishti branding, adds forecasting
+to the Staff menu and direct staff/admin dashboard shortcuts with the
+existing verified role and current identity checks. Forecast/accuracy
+date controls now have separate responsive styling. Frontend snapshot
+21 UI tests (2 new plus rebrand test), build and lint (8 existing
+warnings/0 errors) passed. Latest PR CI and local visual confirmation
+pending; actual ML service and full regression not verified. No
+authorization, hosted runtime or release-gate changes.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions
