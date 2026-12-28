@@ -1903,3 +1903,13 @@ html { scroll-padding-top: calc(var(--header-height) + 16px); }
   .venue-detail__panel > a { width: 100%; }
   .venue-tab { padding: 8px 10px; }
 }
+
+/* Staff forecast evidence and public capacity-based planning */
+.planning-panel { margin: var(--space-5) 0; }
+.planning-suggestions { display: grid; gap: var(--space-2); list-style: none; padding: 0; margin: var(--space-4) 0; }
+.planning-suggestions li { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: space-between; padding: var(--space-3); background: var(--color-primary-faint); border-radius: var(--radius-md); }
+.forecast-bars { display: grid; gap: var(--space-4); margin: var(--space-4) 0; }
+.forecast-bar { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(100px, 3fr); align-items: center; gap: var(--space-3); }
+.forecast-track { background: var(--color-border); border-radius: var(--radius-sm); height: 12px; overflow: hidden; }
+.forecast-fill { height: 100%; background: var(--color-primary); }
+.forecast-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-4); }

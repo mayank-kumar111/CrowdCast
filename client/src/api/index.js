@@ -53,10 +53,10 @@ export const slotsApi = {
 
 export const predictionApi = {
   captureSnapshot: (slotId) => api.post(`/predictions/slots/${slotId}/snapshot`),
-  getAccuracy: (from, to) => api.get('/predictions/accuracy', { params: { from, to } }),
-  getSlotPrediction: (slotId) => api.get(`/predictions/slots/${slotId}`),
-  getPeakPeriods: (date, limit = 5) => api.get('/predictions/peak-periods', {
-    params: { ...(date ? { date } : {}), limit },
+  getAccuracy: (from, to, signal) => api.get('/predictions/accuracy', { params: { from, to }, signal }),
+  getSlotPrediction: (slotId, signal) => api.get(`/predictions/slots/${slotId}`, { signal }),
+  getPeakPeriods: (date, limit = 5, signal) => api.get('/predictions/peak-periods', {
+    params: { ...(date ? { date } : {}), limit }, signal,
   }),
 };
 
@@ -103,7 +103,7 @@ export const dashboardApi = {
 };
 
 export const analyticsApi = {
-  getSummary: (from, to) => api.get('/analytics/summary', { params: { from, to } }),
+  getSummary: (from, to) => api.get('/analytics/summary', { params: { from, to }, signal }),
 };
 
 export const notificationsApi = {
