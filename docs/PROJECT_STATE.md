@@ -333,6 +333,29 @@ and latest PR CI; independently authorize isolated CONNECT ACL remediation
 only after inventory/review, then repeat checks before separately
 authorizing credentials.
 
+7E.12.8: user-confirmed Windows regression on documentation head `93be1c2`
+(2026-12-28): 270 backend / 48 suites, 31 ML, 94 scripts, 12 migrations,
+replay, disposable backup restore (ledger and synthetic marker), restored
+replay, frontend build, 9 lint warnings and zero errors. PR #61 merged at
+`c942a59`; feature branch synchronized with main. This is local backup
+evidence only, not hosted recovery.
+
+7E.12.9–7E.12.10: [Neon system isolation review](MODULE7E12_10_NEON_SYSTEM_ISOLATION_REVIEW.md).
+Read-only isolated-project audit confirmed cloud_admin-owned postgres and
+template1 grant PUBLIC CONNECT; template0 is not connectable. Neither the
+managed admin nor restricted migrator has CONNECT grant option there.
+All four runtime logins and groups remain NOLOGIN. Sibling catalog SELECTs
+found provider-owned objects and no persistent runtime CREATE; postgres
+still exposes TEMP, provider monitoring relations and callable functions.
+Explicit exact-target review-only CLI, no runtime exception or authorization;
+Node/Python strict guards unchanged. Targeted scratch snapshot checks:
+51 Node script tests (7 new), 3 Python guards and offline plan passed.
+Restricted-migrator live CLI, full Windows regression and hosted backup
+remain unverified. Next: review provider-supported restrictions and
+residual-risk policy before a separately approved exception/credentials.
+No Neon grants, roles, data, credentials, deployments, RLS or activation
+changed.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions
