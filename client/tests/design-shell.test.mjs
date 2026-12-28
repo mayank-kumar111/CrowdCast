@@ -4,8 +4,9 @@ import { createServer } from 'vite';
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { MemoryRouter } from 'react-router-dom';
+import { verifiedStaffRole } from '../src/utils/staffNavigation.js';
 
-let server, Header, Footer, Home, PlatformAccessContext;
+let server, Header, Footer, Home, PlatformAccessContext, StaffShortcuts;
 before(async () => {
   // Render the actual JSX without a browser, Clerk session, or backend.
   server = await createServer({ configFile: false, appType: 'custom',
@@ -13,6 +14,7 @@ before(async () => {
   ({ default: Header } = await server.ssrLoadModule('/src/components/layout/Header.jsx'));
   ({ default: Footer } = await server.ssrLoadModule('/src/components/layout/Footer.jsx'));
   ({ default: Home } = await server.ssrLoadModule('/src/pages/Home.jsx'));
+  ({ StaffShortcuts } = await server.ssrLoadModule('/src/pages/StaffDashboard.jsx'));
   ({ PlatformAccessContext } = await server.ssrLoadModule('/src/components/auth/platformAccessContext.js'));
 });
 after(async () => { await server?.close(); });
@@ -24,7 +26,7 @@ function render(Component, state = 'unconfigured') {
 
 test('public header preserves legacy links and accessible menu control', () => {
   const html = render(Header);
-  for (const path of ['/', '/venues', '/slots', '/register', '/school-register', '/my-booking', '/staff/dashboard', '/staff/scanner'])
+  for (const path of ['/', '/venues', '/slots', '/register', '/school-register', '/my-booking', '/staff/dashboard', '/staff/scanner', '/staff/predictions'])
     assert.ok(html.includes(`href="${path}"`), path);
   assert.match(html, /aria-controls="main-nav"/);
   assert.match(html, /aria-expanded="false"/);
@@ -54,4 +56,21 @@ test('shell uses VenueDrishti branding while retaining Science Express venue ide
   assert.match(footer, /VenueDrishti/);
   assert.match(footer, /Science Express/);
   assert.doesNotMatch(header + footer, /CrowdCast/);
+});
+
+
+test('dashboard shortcuts show staff forecasting and verified admin-only management links', () => {
+  const renderShortcuts = role => renderToStaticMarkup(h(MemoryRouter, null, h(StaffShortcuts, {role})));
+  const member = renderShortcuts('org:member');
+  assert.match(member, /href="\/staff\/predictions"/);
+  assert.doesNotMatch(member, /href="\/slots\/manage"/);
+  const admin = renderShortcuts('org:admin');
+  for (const path of ['/staff/predictions','/slots/manage','/admin/analytics','/admin/notifications'])
+    assert.ok(admin.includes(`href="${path}"`),path);
+  assert.equal(renderShortcuts(null),'');
+  const account = {user_id:'user_admin',organization_id:'org_legacy',organization_role:'org:admin'};
+  assert.equal(verifiedStaffRole(account,'user_admin','org_legacy','org:admin'),'org:admin');
+  for (const [user,org,role] of [['user_other','org_legacy','org:admin'],['user_admin','org_other','org:admin'],
+    ['user_admin','org_legacy','org:member'],['user_admin',null,'org:admin']])
+    assert.equal(verifiedStaffRole(account,user,org,role),null);
 });

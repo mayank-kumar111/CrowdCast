@@ -64,9 +64,9 @@ function HistoricalAccuracy() {
   return <section className="card planning-panel">
     <h2 className="card__title">Observed forecast accuracy</h2>
     <p className="muted">Compare saved first forecasts with recorded entries for a historical range. Missing scans are not zero attendance.</p>
-    <div className="slot-filter-bar">
-      <label className="form-field">From<input className="form-input" type="date" value={from} onChange={e => {setFrom(e.target.value);setQuery(null);}} /></label>
-      <label className="form-field">To<input className="form-input" type="date" value={to} onChange={e => {setTo(e.target.value);setQuery(null);}} /></label>
+    <div className="forecast-controls">
+      <label className="form-field"><span className="form-label">From</span><input className="form-input" type="date" value={from} onChange={e => {setFrom(e.target.value);setQuery(null);}} /></label>
+      <label className="form-field"><span className="form-label">To</span><input className="form-input" type="date" value={to} onChange={e => {setTo(e.target.value);setQuery(null);}} /></label>
       <button type="button" className="btn btn--secondary" disabled={!valid || Boolean(active && !current)} onClick={() => setQuery({from,to})}>Evaluate range</button>
     </div>
     {!valid && <p role="status">Choose an ordered date range of at most 366 days.</p>}
@@ -101,6 +101,17 @@ function ForecastSlot({ slot, prediction, date }) {
       {saved?.text && <p role="status">{saved.text}</p>}
     </>}
   </article>;
+}
+
+export function ForecastDateControls({ date, busy, onDateChange, onRefresh }) {
+  return <div className="forecast-controls">
+    <label className="form-field" htmlFor="forecast-date">
+      <span className="form-label">Select date</span>
+      <input id="forecast-date" type="date" className="form-input" value={date} min={todayString()}
+        onChange={event => onDateChange(event.target.value)} />
+    </label>
+    <button type="button" className="btn btn--secondary" disabled={busy} onClick={onRefresh}>Refresh forecasts</button>
+  </div>;
 }
 
 function PlanningDashboard() {
@@ -138,9 +149,9 @@ function PlanningDashboard() {
       <p className="muted">Staff planning · Compare booking counts and ML estimates. Estimates are not live crowd measurements.</p></div>
     <section className="card planning-panel">
       <h2 className="card__title">Forecast date</h2>
-      <div className="slot-filter-bar"><label className="form-field">Select date<input type="date" className="form-input"
-        value={date} min={todayString()} onChange={e => {setDate(e.target.value || todayString());setRefresh(n=>n+1);}} /></label>
-        <button type="button" className="btn btn--secondary" disabled={!current} onClick={() => setRefresh(n=>n+1)}>Refresh forecasts</button></div>
+      <ForecastDateControls date={date} busy={!current}
+        onDateChange={value => {setDate(value || todayString());setRefresh(n=>n+1);}}
+        onRefresh={() => setRefresh(n=>n+1)} />
     </section>
     {!current && <LoadingState text="Loading upcoming slot forecasts…" />}
     {current?.error && <ErrorState text={current.error} onRetry={() => setRefresh(n=>n+1)} />}

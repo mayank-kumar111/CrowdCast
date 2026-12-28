@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { UserButton } from '@clerk/react';
+import { UserButton, useAuth } from '@clerk/react';
 import { authApi, dashboardApi, predictionApi } from '../api';
+import { verifiedStaffRole } from '../utils/staffNavigation';
 
 function getToday() {
   const now = new Date();
@@ -29,7 +30,26 @@ function MetricCard({ label, value, helper }) {
   );
 }
 
+export function StaffShortcuts({ role }) {
+  if (!['org:member', 'org:admin'].includes(role)) return null;
+  return <nav className="dashboard-quick-actions" aria-label="Staff shortcuts">
+    <Link className="btn btn--primary" to="/staff/predictions">Crowd forecasting</Link>
+    {role === 'org:admin' && <>
+      <Link className="btn btn--secondary" to="/slots/manage">Slot management</Link>
+      <Link className="btn btn--secondary" to="/admin/analytics">Reports &amp; Analytics</Link>
+      <Link className="btn btn--secondary" to="/admin/notifications">Notification Center</Link>
+    </>}
+  </nav>;
+}
+
 export default function StaffDashboard() {
+  const { isLoaded, isSignedIn, sessionId, userId, orgId, orgRole } = useAuth();
+  if (!isLoaded || !isSignedIn) return <main className="page-main"><p>Checking staff session…</p></main>;
+  return <StaffDashboardContent key={JSON.stringify([sessionId, userId, orgId, orgRole])}
+    userId={userId} orgId={orgId} orgRole={orgRole} />;
+}
+
+function StaffDashboardContent({ userId, orgId, orgRole }) {
   const [authState, setAuthState] = useState(null);
   const [date, setDate] = useState(getToday);
   const [dashboard, setDashboard] = useState(null);
@@ -155,18 +175,11 @@ export default function StaffDashboard() {
             <span>
               {authState?.organization_role || 'Staff'} · {authState?.organization_slug || 'VenueDrishti'}
             </span>
-            {authState?.organization_role === 'org:admin' ? (
-              <span className="dashboard-admin-actions">
-                <Link className="btn btn--secondary" to="/admin/analytics">
-                  Reports &amp; Analytics
-                </Link>
-                <Link className="btn btn--secondary" to="/admin/notifications">
-                  Notification Center
-                </Link>
-              </span>
-            ) : null}
+
           </div>
         </div>
+
+        <StaffShortcuts role={authError ? null : verifiedStaffRole(authState, userId, orgId, orgRole)} />
 
         {authError ? <div className="alert alert--error">{authError}</div> : null}
         {dashboardError ? <div className="alert alert--error">{dashboardError}</div> : null}
