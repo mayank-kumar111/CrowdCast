@@ -356,6 +356,25 @@ residual-risk policy before a separately approved exception/credentials.
 No Neon grants, roles, data, credentials, deployments, RLS or activation
 changed.
 
+7E.12.10 user-confirmed Windows regression on `3a627f8` (2026-12-28):
+51 targeted script tests, 3 Python guards, offline plan; full 270 backend /
+48 suites, 31 ML, 101 script tests (402 total), 12 migrations, replay,
+disposable backup/restore with ledger and marker, restored replay,
+frontend build and 9 lint warnings / zero errors. PR #62 code-head CI
+52244700598 passed and merged at `9c42aacf`; feature branch matches main.
+Local backup evidence only; restricted-migrator live CLI still unverified.
+
+7E.12.11: [provider compatibility and runtime risk decision](MODULE7E12_11_PROVIDER_RISK_DECISION.md).
+Official Neon documentation confirms managed system-object PUBLIC grants
+cannot be revoked by customer admin roles; network restrictions do not
+satisfy database-level isolation and are paid features. No compatible
+customer-controlled remediation identified; no provider support contact,
+risk acceptance, exception, cloud writes or costs. Preserve strict hosted
+release gate and disabled credentials. Proceed with local/synthetic
+Module 8 design-system development while retaining Module 7E hosted
+release blockers. Do not claim multi-tenant activation or hosted recovery.
+Documentation-only; reuse prior verified code-head regression evidence.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions
