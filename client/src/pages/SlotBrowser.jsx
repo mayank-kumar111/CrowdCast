@@ -3,9 +3,10 @@ import React, { useState, useEffect } from 'react';
 import { slotsApi } from '../api';
 import SlotCard from '../components/ui/SlotCard';
 import { LoadingState, EmptyState, ErrorState } from '../components/ui/States';
-import { todayString } from '../utils/formatters';
+import { todayString, formatSlotTime } from '../utils/formatters';
 import { Link } from 'react-router-dom';
 import { isBookableSlot, summarizeSlots, publishedSlots } from '../utils/venueDiscovery';
+import { bookingSuggestions } from '../utils/forecastPlanning';
 
 export default function SlotBrowser() {
   const { slug } = useVenue();
@@ -19,6 +20,7 @@ export default function SlotBrowser() {
   const error = current?.error;
   const summary = summarizeSlots(slots);
   const visible = openOnly ? slots.filter(isBookableSlot) : slots;
+  const suggestions = bookingSuggestions(slots, date);
   useEffect(() => {
     const controller = new AbortController();
     slotsApi.list(date, slug, controller.signal)
@@ -54,7 +56,7 @@ export default function SlotBrowser() {
               style={{ width: '200px' }}
               value={date}
               min={todayString()}
-              onChange={(e) => setDate(e.target.value || todayString())}
+              onChange={(e) => {setDate(e.target.value || todayString());setRefresh(n=>n+1);}}
             />
           </div>
 
@@ -70,6 +72,15 @@ export default function SlotBrowser() {
               <div className="dashboard-metric"><dt className="dashboard-metric__label">Open for booking</dt><dd className="dashboard-metric__value">{summary.open ?? '—'}</dd></div>
               <div className="dashboard-metric"><dt className="dashboard-metric__label">Remaining seats in open slots</dt><dd className="dashboard-metric__value">{summary.remaining ?? '—'}</dd></div>
             </dl>
+            {suggestions.length > 0 && <section className="card planning-panel" aria-labelledby="suggested-slots">
+              <h2 className="card__title" id="suggested-slots">More room to book</h2>
+              <p className="muted">Upcoming open slots with the most remaining seats. Based on bookings, not actual crowd or AI predictions.</p>
+              <ul className="planning-suggestions">
+                {suggestions.map(slot => <li key={slot.id}><strong>{formatSlotTime(slot.start_time, slot.end_time)}</strong>
+                  <span>{slot.capacity-slot.booked_count} seats remaining</span></li>)}
+              </ul>
+              <Link className="btn btn--secondary" to={venuePath(slug, '/register')}>Choose a visit slot</Link>
+            </section>}
             <div className="slot-filter-bar">
               <label><input type="checkbox" checked={openOnly} onChange={e => setOpenOnly(e.target.checked)} /> Show open slots only</label>
               <span className="muted">Booking capacity, not live crowd or a forecast. Last retrieved for the selected date.</span>

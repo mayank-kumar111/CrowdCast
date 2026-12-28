@@ -1,320 +1,164 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useAuth } from '@clerk/react';
 import { predictionApi, slotsApi } from '../api';
 import Alert from '../components/ui/Alert';
-import Badge from '../components/ui/Badge';
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/States';
-import { formatDate, formatSlotTime, todayString } from '../utils/formatters';
+import { formatSlotTime, todayString } from '../utils/formatters';
+import { publishedSlots } from '../utils/venueDiscovery';
+import { accuracyEvidence, reviewedPeaks, slotEstimate, upcomingSlot, validAccuracyRange } from '../utils/forecastPlanning';
 
-function crowdStatus(level) {
-  if (level === 'Full') return 'full';
-  if (level === 'Almost Full') return 'almost_full';
-  return 'available';
+export function PeakEvidence({ response, slots, date, now }) {
+  const peaks = reviewedPeaks(response, slots, date, now);
+  return <section className="card planning-panel" aria-labelledby="peak-periods-heading">
+    <h2 className="card__title" id="peak-periods-heading">Potential peak periods</h2>
+    <p className="muted">Highest predicted attendance among upcoming slots. Only shown when observed history and chronological evaluation support the model.</p>
+    {peaks.length === 0 ? <Alert type="info" title="Peak forecasts unavailable">
+      {response?.reason === 'insufficient_observed_rows' ? 'Not enough observed attendance history.' :
+        response?.reason === 'random_forest_did_not_beat_baseline' ? 'The model has not beaten the booking baseline.' :
+        response?.reason === 'no_upcoming_slots' ? 'No upcoming slots in the supported forecast horizon.' :
+        'No verified peak estimates for this date. Do not infer a quiet period from missing predictions.'}
+    </Alert> : <div className="forecast-bars">
+      {peaks.map(peak => <div className="forecast-bar" key={peak.slot_id}>
+        <strong>{peak.start_time.slice(0,5)}</strong>
+        <div><div className="forecast-track" aria-hidden="true"><div className="forecast-fill" style={{width: peak.predicted_occupancy_percent + '%'}} /></div>
+          <span>{peak.predicted_visitors.toFixed(1)} predicted visitors · {peak.predicted_occupancy_percent.toFixed(1)}% of capacity</span>
+        </div>
+      </div>)}
+    </div>}
+  </section>;
 }
 
-function percent(value) {
-  return `${Number(value ?? 0).toFixed(1)}%`;
+export function AccuracyEvidence({ data }) {
+  const evidence = accuracyEvidence(data);
+  if (!evidence) return <Alert type="warning" title="Accuracy unavailable">The evidence is missing or inconsistent.</Alert>;
+  return <>
+    <p>{evidence.observed_slots} observed / {evidence.completed_snapshots} completed snapshots · {evidence.unobserved_slots} without observed entries</p>
+    {evidence.observed_slots === 0 ? <p>No observed attendance to evaluate.</p> : <>
+      <dl className="availability-summary">
+        {[[ 'Model MAE',evidence.model_mae ],['Booking baseline MAE',evidence.baseline_mae],['Model RMSE',evidence.model_rmse]].map(([label,value]) =>
+          <div className="dashboard-metric" key={label}><dt className="dashboard-metric__label">{label}</dt><dd className="dashboard-metric__value">{value.toFixed(2)}</dd></div>)}
+      </dl>
+      <Alert type={evidence.model_beats_baseline ? 'info' : 'warning'} title={evidence.model_beats_baseline ? 'Lower model error in this observed sample' : 'Model did not beat the booking baseline in this sample'}>
+        Errors are in visitors. This is observed-snapshot evidence, not proof of future performance or complete attendance.
+      </Alert>
+    </>}
+  </>;
+}
+
+function HistoricalAccuracy() {
+  const [from,setFrom] = useState(todayString());
+  const [to,setTo] = useState(todayString());
+  const [query,setQuery] = useState(null);
+  const [result,setResult] = useState(null);
+  const valid = validAccuracyRange(from,to);
+  const active = query?.from === from && query?.to === to ? query : null;
+  const current = result?.query === active ? result : null;
+  useEffect(() => {
+    if (!active) return;
+    const controller = new AbortController();
+    predictionApi.getAccuracy(active.from,active.to,controller.signal)
+      .then(res => { if (!controller.signal.aborted) setResult({query:active,data:res.data}); })
+      .catch(err => { if (!controller.signal.aborted) setResult({query:active,error:err.message}); });
+    return () => controller.abort();
+  }, [active]);
+  return <section className="card planning-panel">
+    <h2 className="card__title">Observed forecast accuracy</h2>
+    <p className="muted">Compare saved first forecasts with recorded entries for a historical range. Missing scans are not zero attendance.</p>
+    <div className="slot-filter-bar">
+      <label className="form-field">From<input className="form-input" type="date" value={from} onChange={e => {setFrom(e.target.value);setQuery(null);}} /></label>
+      <label className="form-field">To<input className="form-input" type="date" value={to} onChange={e => {setTo(e.target.value);setQuery(null);}} /></label>
+      <button type="button" className="btn btn--secondary" disabled={!valid || Boolean(active && !current)} onClick={() => setQuery({from,to})}>Evaluate range</button>
+    </div>
+    {!valid && <p role="status">Choose an ordered date range of at most 366 days.</p>}
+    {active && !current && <LoadingState text="Evaluating saved forecasts…" />}
+    {current?.error && <ErrorState text={current.error} />}
+    {current && !current.error && <AccuracyEvidence data={current.data} />}
+  </section>;
+}
+
+function ForecastSlot({ slot, prediction, date }) {
+  const [saved,setSaved] = useState(null);
+  const data = prediction?.data;
+  const validated = data?.evaluation_status === 'random_forest_beats_baseline';
+  const capture = async () => {
+    setSaved({busy:true});
+    try {
+      const res = await predictionApi.captureSnapshot(slot.id);
+      const value = res.data?.predicted_visitors;
+      setSaved({text: value != null && Number.isFinite(Number(value)) ? 'Saved first forecast: '+value+' visitors' : 'Snapshot response unavailable.'});
+    } catch (err) { setSaved({text:err.message}); }
+  };
+  return <article className="card">
+    <h3 className="card__title">{formatSlotTime(slot.start_time,slot.end_time)}</h3>
+    {!data ? <Alert type="warning" title="Prediction unavailable">{prediction?.error || 'No usable forecast for this slot.'}</Alert> : <>
+      <p className="muted">{validated ? 'Model evaluated against the booking baseline' : 'Unvalidated estimate — not for operational decisions'} · {data.training_rows} observed slots</p>
+      <div className="forecast-bars">
+        {[[ 'Booked visitors',data.booked_visitors,data.booked_visitors/data.capacity*100 ],['Predicted visitors',data.predicted_visitors,data.predicted_occupancy_percent]].map(([label,value,percentage]) =>
+          <div key={label}><strong>{label}: {value.toFixed(1)} / {data.capacity}</strong><div className="forecast-track" aria-hidden="true"><div className="forecast-fill" style={{width:percentage+'%'}} /></div></div>)}
+      </div>
+      <button type="button" className="btn btn--secondary" disabled={saved?.busy || !upcomingSlot(slot,date)}
+        onClick={capture}>Save pre-visit forecast</button>
+      {saved?.text && <p role="status">{saved.text}</p>}
+    </>}
+  </article>;
+}
+
+function PlanningDashboard() {
+  const [date,setDate] = useState(todayString());
+  const [refresh,setRefresh] = useState(0);
+  const [result,setResult] = useState(null);
+  const key = JSON.stringify([date,refresh]);
+  const current = result?.key === key ? result : null;
+  useEffect(() => {
+    const controller = new AbortController();
+    async function load() {
+      try {
+        const response = await slotsApi.list(date,undefined,controller.signal);
+        const slots = publishedSlots(response.data).filter(slot => slot.status !== 'closed' && upcomingSlot(slot,date));
+        if (controller.signal.aborted) return;
+        const peakRequest = predictionApi.getPeakPeriods(date,5,controller.signal).then(res => ({data:res.data}),err => ({error:err.message}));
+        const predictions = await Promise.all(slots.map(async slot => {
+          try {
+            const res = await predictionApi.getSlotPrediction(slot.id,controller.signal);
+            const data = slotEstimate(res.data,slot,date);
+            return [slot.id,data ? {data} : {error:'Forecast response did not match the selected slot.'}];
+          } catch (err) { return [slot.id,{error:err.message}]; }
+        }));
+        const peak = await peakRequest;
+        if (!controller.signal.aborted) setResult({key,slots,predictions:Object.fromEntries(predictions),peak,now:Date.now()});
+      } catch (err) {
+        if (!controller.signal.aborted) setResult({key,error:err.message});
+      }
+    }
+    load();
+    return () => controller.abort();
+  }, [date,key]);
+  return <main className="page-main"><div className="container">
+    <div className="page-header-section"><h1 className="page-title">Crowd forecasting</h1>
+      <p className="muted">Staff planning · Compare booking counts and ML estimates. Estimates are not live crowd measurements.</p></div>
+    <section className="card planning-panel">
+      <h2 className="card__title">Forecast date</h2>
+      <div className="slot-filter-bar"><label className="form-field">Select date<input type="date" className="form-input"
+        value={date} min={todayString()} onChange={e => {setDate(e.target.value || todayString());setRefresh(n=>n+1);}} /></label>
+        <button type="button" className="btn btn--secondary" disabled={!current} onClick={() => setRefresh(n=>n+1)}>Refresh forecasts</button></div>
+    </section>
+    {!current && <LoadingState text="Loading upcoming slot forecasts…" />}
+    {current?.error && <ErrorState text={current.error} onRetry={() => setRefresh(n=>n+1)} />}
+    {current && !current.error && <>
+      {current.peak.error ? <Alert type="warning" title="Peak forecast service unavailable">{current.peak.error}</Alert> :
+        <PeakEvidence response={current.peak.data} slots={current.slots} date={date} now={current.now} />}
+      <h2 className="section-title">Upcoming slot estimates</h2>
+      {current.slots.length ? <div className="forecast-card-grid">
+        {current.slots.map(slot => <ForecastSlot key={key+slot.id} slot={slot} prediction={current.predictions[slot.id]} date={date} />)}
+      </div> : <EmptyState title="No upcoming slots" text="Choose another date. Missing forecasts are not zero demand." />}
+    </>}
+    <HistoricalAccuracy />
+  </div></main>;
 }
 
 export default function PredictionDashboard() {
-  const [date, setDate] = useState(todayString());
-  const [slots, setSlots] = useState([]);
-  const [predictions, setPredictions] = useState({});
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-  const [predictionError, setPredictionError] = useState(null);
-  const [peakPeriods, setPeakPeriods] = useState(null);
-  const [peakPeriodLoading, setPeakPeriodLoading] = useState(false);
-  const [peakPeriodError, setPeakPeriodError] = useState(null);
-  const [snapshotStatus, setSnapshotStatus] = useState({});
-  const [accuracy, setAccuracy] = useState(null);
-  const [accuracyError, setAccuracyError] = useState(null);
-
-  const capture = async (slotId) => {
-    setSnapshotStatus(old => ({ ...old, [slotId]: { busy: true } }));
-    try {
-      const response = await predictionApi.captureSnapshot(slotId);
-      setSnapshotStatus(old => ({ ...old, [slotId]: { text: `Saved first forecast: ${response.data.predicted_visitors} visitors` } }));
-    } catch (err) {
-      setSnapshotStatus(old => ({ ...old, [slotId]: { text: err.message } }));
-    }
-  };
-
-  const loadAccuracy = async () => {
-    setAccuracy(null);
-    setAccuracyError(null);
-    try {
-      const response = await predictionApi.getAccuracy(date, date);
-      setAccuracy({ ...response.data, date });
-    } catch (err) {
-      setAccuracyError(err.message);
-    }
-  };
-
-  const loadPredictions = useCallback(async (slotList) => {
-    setPredictionError(null);
-    if (!slotList.length) {
-      setPredictions({});
-      return;
-    }
-
-    const results = await Promise.all(
-      slotList.map(async (slot) => {
-        try {
-          const response = await predictionApi.getSlotPrediction(slot.id);
-          return [slot.id, { data: response.data, error: null }];
-        } catch (err) {
-          return [slot.id, { data: null, error: err.message }];
-        }
-      }),
-    );
-
-    const nextPredictions = Object.fromEntries(results);
-    setPredictions(nextPredictions);
-
-    const failed = results.filter(([, value]) => value.error);
-    if (failed.length) {
-      const firstError = failed[0][1].error;
-      setPredictionError(
-        failed.length === 1
-          ? firstError
-          : `Predictions could not be loaded for ${failed.length} slot(s). ${firstError}`,
-      );
-    }
-  }, []);
-
-  const loadPeakPeriods = useCallback(async (targetDate) => {
-    setPeakPeriodLoading(true);
-    setPeakPeriodError(null);
-    try {
-      const response = await predictionApi.getPeakPeriods(targetDate, 5);
-      setPeakPeriods(response.data);
-    } catch (err) {
-      setPeakPeriods(null);
-      setPeakPeriodError(err.message);
-    } finally {
-      setPeakPeriodLoading(false);
-    }
-  }, []);
-
-  const fetchSlots = useCallback(async () => {
-    setLoading(true);
-    setError(null);
-    setPredictionError(null);
-    setPeakPeriods(null);
-    setPeakPeriodError(null);
-    try {
-      const response = await slotsApi.list(date);
-      const slotList = response.data || [];
-      setSlots(slotList);
-      await Promise.all([loadPredictions(slotList), loadPeakPeriods(date)]);
-    } catch (err) {
-      setSlots([]);
-      setPredictions({});
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }, [date, loadPredictions, loadPeakPeriods]);
-
-  useEffect(() => {
-    fetchSlots();
-  }, [fetchSlots]);
-
-  return (
-    <main className="page-main">
-      <div className="container">
-        <div className="staff-notice" role="note">
-          ⚠ Staff access only — AI Visitor Flow Prediction
-          (Authentication will be added in Module 4)
-        </div>
-
-        <div className="page-header-section">
-          <h1 className="page-title">AI Visitor Flow Prediction</h1>
-          <p style={{ color: 'var(--color-text-muted)', marginTop: 'var(--space-2)' }}>
-            Compare current bookings with the machine-learning estimate for each visit slot.
-          </p>
-        </div>
-
-        <section className="card" style={{ marginBottom: 'var(--space-6)' }}>
-          <h2 className="card__title">Observed forecast accuracy</h2>
-          <p className="muted">Compare saved pre-visit forecasts against recorded entries for the selected date. Missing scans are not zero attendance.</p>
-          <button type="button" className="btn btn--secondary" onClick={loadAccuracy}>Evaluate selected date</button>
-          {accuracyError && <ErrorState text={accuracyError} />}
-          {accuracy && accuracy.date === date && <div>
-            <p>{accuracy.observed_slots} observed / {accuracy.completed_snapshots} completed snapshots</p>
-            {accuracy.observed_slots > 0
-              ? <p>Model MAE: {accuracy.model_mae.toFixed(2)} · Booking baseline MAE: {accuracy.baseline_mae.toFixed(2)} · RMSE: {accuracy.model_rmse.toFixed(2)}</p>
-              : <p>No observed attendance to evaluate.</p>}
-          </div>}
-        </section>
-        <section className="card" style={{ marginBottom: 'var(--space-6)' }}>
-          <div className="card__header">
-            <h2 className="card__title">Prediction date</h2>
-            <p className="muted">Predictions use the current booking count, visitor count, weekday and slot time.</p>
-          </div>
-          <div style={{ display: 'flex', gap: 'var(--space-4)', alignItems: 'end', flexWrap: 'wrap' }}>
-            <div className="form-field">
-              <label className="form-label" htmlFor="prediction-date">Select date</label>
-              <input
-                id="prediction-date"
-                type="date"
-                className="form-input"
-                value={date}
-                min={todayString()}
-                onChange={(event) => setDate(event.target.value)}
-              />
-            </div>
-            <button type="button" className="btn btn--secondary" onClick={fetchSlots} disabled={loading}>
-              {loading ? 'Refreshing…' : 'Refresh predictions'}
-            </button>
-          </div>
-        </section>
-
-        <section className="card" aria-labelledby="peak-periods-heading" style={{ marginBottom: 'var(--space-6)' }}>
-          <div className="card__header">
-            <h2 className="card__title" id="peak-periods-heading">Potential peak periods</h2>
-            <p className="muted">
-              Ranked for the selected date only after the model has enough real attendance history
-              and beats the booked-visitors baseline on a chronological holdout.
-            </p>
-          </div>
-
-          {peakPeriodLoading && <LoadingState text="Checking whether peak forecasts are ready…" />}
-          {peakPeriodError && <Alert type="warning" title="Peak forecasts unavailable">{peakPeriodError}</Alert>}
-          {peakPeriods && !peakPeriods.available && (
-            <Alert type="info" title="Peak forecasts not ready">
-              {peakPeriods.reason === 'insufficient_observed_rows'
-                ? `Only ${peakPeriods.training_rows} observed attendance slot rows are available. At least ${peakPeriods.minimum_observed_rows} are required before peak forecasts can be shown.`
-                : peakPeriods.reason === 'random_forest_did_not_beat_baseline'
-                  ? 'The Random Forest has not beaten the simple booked-visitors baseline on the latest chronological holdout. Peak forecasts are hidden until it does.'
-                  : 'Peak-period forecasts are not currently available. The service will explain readiness once a usable evaluation is available.'}
-            </Alert>
-          )}
-          {peakPeriods?.available && peakPeriods.peak_periods.length === 0 && (
-            <p className="muted">No upcoming slots are available for this date.</p>
-          )}
-          {peakPeriods?.available && peakPeriods.peak_periods.length > 0 && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 'var(--space-4)' }}>
-              {peakPeriods.peak_periods.map((peak) => (
-                <article key={peak.slot_id} style={{ border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)', padding: 'var(--space-4)' }}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: 'var(--space-3)' }}>
-                    <div>
-                      <h3 style={{ fontSize: 'var(--text-base)', fontWeight: 600 }}>{String(peak.start_time).slice(0, 5)}</h3>
-                      <p className="muted">{formatDate(peak.date)} · Slot #{peak.slot_id}</p>
-                    </div>
-                    <Badge status={crowdStatus(peak.crowd_level)} label={peak.crowd_level} />
-                  </div>
-                  <p style={{ fontSize: 'var(--text-2xl)', fontWeight: 700, color: 'var(--color-primary)', marginTop: 'var(--space-3)' }}>
-                    {Number(peak.predicted_visitors).toFixed(1)} visitors
-                  </p>
-                  <p className="muted">{percent(peak.predicted_occupancy_percent)} predicted occupancy</p>
-                  <p className="muted" style={{ marginTop: 'var(--space-2)' }}>
-                    {peak.booked_visitors} currently booked · capacity {peak.capacity}
-                  </p>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
-
-        {loading && <LoadingState text="Loading slots and predictions…" />}
-        {error && <ErrorState text={error} onRetry={fetchSlots} />}
-        {!loading && !error && predictionError && (
-          <div style={{ marginBottom: 'var(--space-6)' }}>
-            <Alert type="warning" title="Prediction service message">{predictionError}</Alert>
-          </div>
-        )}
-
-        {!loading && !error && slots.length === 0 && (
-          <EmptyState
-            icon="📊"
-            title="No slots found"
-            text="There are no visit slots for the selected date. Create or choose another date."
-          />
-        )}
-
-        {!loading && !error && slots.length > 0 && (
-          <section aria-labelledby="prediction-slots-heading">
-            <div style={{ marginBottom: 'var(--space-5)' }}>
-              <h2 id="prediction-slots-heading" className="section-title">Slot predictions</h2>
-              <p className="muted" style={{ marginTop: 'var(--space-1)' }}>{formatDate(date)}</p>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', gap: 'var(--space-5)' }}>
-              {slots.map((slot) => {
-                const prediction = predictions[slot.id];
-
-                return (
-                  <article key={slot.id} className="card">
-                    <div className="card__header" style={{ display: 'flex', justifyContent: 'space-between', gap: 'var(--space-4)', alignItems: 'flex-start' }}>
-                      <div>
-                        <h3 className="card__title">{formatSlotTime(slot.start_time, slot.end_time)}</h3>
-                        <p className="muted">Slot #{slot.id}</p>
-                      </div>
-                      {prediction?.data && (
-                        <Badge status={crowdStatus(prediction.data.crowd_level)} label={prediction.data.crowd_level} />
-                      )}
-                    </div>
-
-                    {!prediction || (!prediction.data && !prediction.error) ? (
-                      <LoadingState text="Calculating…" />
-                    ) : prediction.error ? (
-                      <Alert type="warning" title="Prediction unavailable">{prediction.error}</Alert>
-                    ) : (
-                      <div style={{ display: 'grid', gap: 'var(--space-5)' }}>
-                        <div style={{ padding: 'var(--space-5)', background: 'var(--color-primary-faint)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-lg)' }}>
-                          <div className="muted">Predicted visitors</div>
-                          <div style={{ fontSize: '2.25rem', fontWeight: 700, lineHeight: 1.1, marginTop: 'var(--space-1)', color: 'var(--color-primary)' }}>
-                            {Number(prediction.data.predicted_visitors).toFixed(1)}
-                          </div>
-                          <div className="muted" style={{ marginTop: 'var(--space-1)' }}>
-                            {percent(prediction.data.predicted_occupancy_percent)} predicted occupancy
-                          </div>
-                          <button type="button" className="btn btn--secondary" disabled={snapshotStatus[slot.id]?.busy}
-                            onClick={() => capture(slot.id)}>Save pre-visit forecast</button>
-                          {snapshotStatus[slot.id]?.text && <p className="muted" role="status">{snapshotStatus[slot.id].text}</p>}
-
-                          {prediction.data.evaluation_status && (
-                            <p className="muted">
-                              {prediction.data.evaluation_status === 'random_forest_beats_baseline'
-                                ? 'Venue model evaluated against booking baseline'
-                                : 'Unvalidated estimate — do not rely on it for operational decisions'}
-                              {Number.isInteger(prediction.data.training_rows) && ` · ${prediction.data.training_rows} observed slots`}
-                            </p>
-                          )}
-                        </div>
-
-                        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 'var(--space-3)' }}>
-                          <div style={{ padding: 'var(--space-4)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}>
-                            <div className="muted">Capacity</div>
-                            <strong style={{ fontSize: 'var(--text-xl)' }}>{prediction.data.capacity}</strong>
-                          </div>
-                          <div style={{ padding: 'var(--space-4)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}>
-                            <div className="muted">Booked visitors</div>
-                            <strong style={{ fontSize: 'var(--text-xl)' }}>{prediction.data.booked_visitors}</strong>
-                          </div>
-                          <div style={{ padding: 'var(--space-4)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}>
-                            <div className="muted">Booked occupancy</div>
-                            <strong style={{ fontSize: 'var(--text-xl)' }}>{percent(prediction.data.booked_occupancy_percent)}</strong>
-                          </div>
-                          <div style={{ padding: 'var(--space-4)', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-md)' }}>
-                            <div className="muted">Bookings</div>
-                            <strong style={{ fontSize: 'var(--text-xl)' }}>{prediction.data.booking_count}</strong>
-                          </div>
-                        </div>
-
-                        <p className="muted">
-                          AI estimate is a planning signal based on the trained model and current slot features.
-                        </p>
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
-          </section>
-        )}
-      </div>
-    </main>
-  );
+  const {isLoaded,isSignedIn,userId,sessionId,orgId} = useAuth();
+  if (!isLoaded || !isSignedIn || !userId || !sessionId) return <LoadingState text="Checking staff session…" />;
+  // Remount on identity/organization changes; old data and requests cannot cross the UI scope.
+  return <PlanningDashboard key={JSON.stringify([userId,sessionId,orgId])} />;
 }

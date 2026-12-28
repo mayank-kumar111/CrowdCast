@@ -38,10 +38,10 @@ export default function Header() {
   return (
     <header className="site-header" onKeyDown={onEscape}>
       <div className="container site-header__inner">
-        <Link to="/" onClick={closeMenus} className="site-header__brand" aria-label="CrowdCast home">
-          <span className="site-header__logo-mark" aria-hidden="true">C<span className="brand-dot" /></span>
+        <Link to="/" onClick={closeMenus} className="site-header__brand" aria-label="VenueDrishti home">
+          <img className="site-header__logo-mark" src="/favicon.svg" alt="" width="42" height="42" />
           <span>
-            <span className="site-header__name">CrowdCast</span>
+            <span className="site-header__name">VenueDrishti</span>
             <span className="site-header__tagline">Science Express</span>
           </span>
         </Link>

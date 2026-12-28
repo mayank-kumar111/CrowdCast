@@ -399,6 +399,32 @@ Frontend snapshot: 11 UI tests (8 new), production build and lint
 interaction/visual smoke and full local regression pending. Hosted release
 remains blocked; no Neon, Render, RLS, credential or activation changes.
 
+Module 9 completion (2026-12-28): PR #64 merged at `48b7a0c`;
+code-head `da5826a` CI 52252260330 passed. Windows user report:
+11 UI tests, frontend build, 9 lint warnings/zero errors. User screenshots
+confirmed desktop home, venue directory and staff dashboard render after
+initial blank screen; root cause not established. Full interaction/mobile
+and full regression not confirmed.
+
+Module 10: [intelligent crowd forecasting and visitor planning](MODULE10_CROWD_FORECASTING.md).
+Public upcoming-slot recommendations by booking seats only; staff-only
+forecast visualization, reviewed peak periods, independent historical
+accuracy date range and fail-closed missing/mismatched evidence. Existing
+staff-only endpoints, snapshot write action and legacy gate preserved;
+no public ML API or changes to cloud/tenant release policy.
+Frontend snapshot: 18 UI tests (7 new), build, lint 8 historical warnings
+and zero errors; latest PR CI, full local regression and live browser/ML
+smoke pending. Hosted release remains blocked.
+
+VenueDrishti rebrand (2026-12-28): product-facing shell, metadata, logo/favicon,
+CSV filenames, new notification template signature and README updated on the
+existing Module 10 branch. See [brand/migration plan](VENUEDRISHTI_BRAND.md).
+Repository and runtime identifiers retained; no cloud/provider changes, merge,
+deployment, domain registration, RLS or tenant activation. Snapshot checks passed: four isolated notification templates, three JS syntax
+checks, SVG parse and metadata check. Full frontend/Jest checks could not run
+locally (dependencies not cached); new SSR and Jest tests await CI. Prior
+Module 10 code-head CI 52256562964 passed, not evidence for this rebrand.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions

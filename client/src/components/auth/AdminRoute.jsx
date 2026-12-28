@@ -60,7 +60,7 @@ function VerifyAdmin({ children, userId, orgId }) {
         <div className="container" style={{ paddingTop: 'var(--space-16)', textAlign: 'center' }}>
           <h1 className="page-title">Admin access required</h1>
           <p style={{ color: 'var(--color-text-muted)', marginTop: 'var(--space-4)' }}>
-            An administrator role in the active CrowdCast organization is required.
+            An administrator role in the active VenueDrishti organization is required.
           </p>
         </div>
       </main>
@@ -81,7 +81,7 @@ function AdminRouteContent({ children }) {
       <main className="page-main">
         <div className="container" style={{ paddingTop: 'var(--space-16)', textAlign: 'center' }}>
           <h1 className="page-title">Admin access required</h1>
-          <p>An administrator role in the active CrowdCast organization is required.</p>
+          <p>An administrator role in the active VenueDrishti organization is required.</p>
         </div>
       </main>
     );

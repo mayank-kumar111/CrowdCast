@@ -159,7 +159,7 @@ export default function AnalyticsDashboard() {
                 className="btn btn--secondary"
                 type="button"
                 onClick={() => downloadCsv(
-                  `crowdcast-daily-${from}-to-${to}.csv`,
+                  `venuedrishti-daily-${from}-to-${to}.csv`,
                   ['Date', 'Total Bookings', 'Cancelled Bookings', 'Booked Visitors', 'Actual Visitors', 'Attendance Rate %', 'Booked Utilization %', 'Actual Utilization %'],
                   analytics.daily.map((day) => ({
                     Date: day.date,
@@ -180,7 +180,7 @@ export default function AnalyticsDashboard() {
                 className="btn btn--secondary"
                 type="button"
                 onClick={() => downloadCsv(
-                  `crowdcast-slots-${from}-to-${to}.csv`,
+                  `venuedrishti-slots-${from}-to-${to}.csv`,
                   ['Date', 'Start Time', 'End Time', 'Capacity', 'Bookings', 'Booked Visitors', 'Actual Visitors', 'Attendance Rate %', 'Booked Utilization %', 'Actual Utilization %'],
                   analytics.slots.map((slot) => ({
                     Date: slot.date,

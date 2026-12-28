@@ -1,6 +1,6 @@
 'use strict';
 
-const { requeueFailedNotification } = require('../src/services/notificationService');
+const { EVENT_CONFIG, requeueFailedNotification } = require('../src/services/notificationService');
 
 function createFakeDb({ status = 'failed', exists = true, review = false, claim = null } = {}) {
   const state = {
@@ -115,4 +115,16 @@ test.each([{review:true},{claim:'active-claim',status:'queued'}])('blocks requeu
   const db = createFakeDb(options);
   await expect(requeueFailedNotification(db,55)).resolves.toEqual({reviewRequired:true});
   expect(db.state.attempts).toBe(3);
+});
+
+// Pure template tests; no provider calls or database mutations.
+test.each(Object.keys(EVENT_CONFIG))('new %s messages retain venue and carry product branding', event => {
+  const booking = { venue_name: 'Example Museum', booking_ref: 'TEST001',
+    confirmation_code: 'CODE001', slot_date: '2026-12-28', slot_start_time: '09:00',
+    slot_end_time: '10:00', visitor_count: 2 };
+  const config = EVENT_CONFIG[event];
+  expect(config.subject(booking)).toContain('Example Museum');
+  expect(config.message(booking)).toContain('Example Museum');
+  expect(config.message(booking)).toContain('TEST001');
+  expect(config.message(booking)).toMatch(/— VenueDrishti$/);
 });

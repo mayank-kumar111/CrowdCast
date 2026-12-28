@@ -1740,7 +1740,7 @@ ul, ol { list-style: none; }
   }
 }
 
-/* ── Module 8: CrowdCast visual foundation ─────────────────── */
+/* ── Module 8: VenueDrishti visual foundation ─────────────────── */
 :root {
   --color-ink: #102B3B;
   --color-mint: #A8E4CB;
@@ -1764,8 +1764,7 @@ html { scroll-padding-top: calc(var(--header-height) + 16px); }
 .page-header-section { display: grid; gap: 8px; }
 .site-header__inner { height: var(--header-height); gap: 24px; }
 .site-header__brand { flex: 0 0 auto; gap: 10px; }
-.site-header__logo-mark { width: 42px; height: 42px; border-radius: 13px; background: var(--color-ink); font-size: 22px; position: relative; }
-.brand-dot { width: 6px; height: 6px; background: var(--color-mint); border-radius: 50%; position: absolute; top: 7px; right: 7px; }
+.site-header__logo-mark { width: 42px; height: 42px; border-radius: 13px; background: var(--color-ink); object-fit: contain; }
 .site-header__name, .site-header__tagline { display: block; }
 .site-header__name { font-size: 20px; font-weight: 800; letter-spacing: -.045em; }
 .site-header__tagline { margin-top: 3px; }
@@ -1850,6 +1849,7 @@ html { scroll-padding-top: calc(var(--header-height) + 16px); }
   .booking-option-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
   .booking-option { padding: 20px; }
   .site-header__inner { gap: 8px; }
+  .site-header__name { font-size: clamp(16px, 4.6vw, 20px); }
   .card { padding: var(--space-4); }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1903,3 +1903,13 @@ html { scroll-padding-top: calc(var(--header-height) + 16px); }
   .venue-detail__panel > a { width: 100%; }
   .venue-tab { padding: 8px 10px; }
 }
+
+/* Staff forecast evidence and public capacity-based planning */
+.planning-panel { margin: var(--space-5) 0; }
+.planning-suggestions { display: grid; gap: var(--space-2); list-style: none; padding: 0; margin: var(--space-4) 0; }
+.planning-suggestions li { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: space-between; padding: var(--space-3); background: var(--color-primary-faint); border-radius: var(--radius-md); }
+.forecast-bars { display: grid; gap: var(--space-4); margin: var(--space-4) 0; }
+.forecast-bar { display: grid; grid-template-columns: minmax(90px, 1fr) minmax(100px, 3fr); align-items: center; gap: var(--space-3); }
+.forecast-track { background: var(--color-border); border-radius: var(--radius-sm); height: 12px; overflow: hidden; }
+.forecast-fill { height: 100%; background: var(--color-primary); }
+.forecast-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: var(--space-4); }
