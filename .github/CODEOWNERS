@@ -1,0 +1,4 @@
+# Default reviewer; keep ownership with the verified repository owner.
+# This file requests review, not access control or automatic approval.
+# Add another trusted write-access reviewer only after maintainer approval.
+* @mayank-kumar111
