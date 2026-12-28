@@ -312,12 +312,26 @@ all four disabled runtime logins have effective CONNECT to sibling postgres.
 Repository-only uniform LF/CRLF immutable checksum compatibility, guarded
 read-only pre-credential CONNECT audit and fail-closed hosted Node/Python
 runtime checks. Targeted offline snapshot: 44 Node script tests and 3
-Python guard tests passed; both offline plans passed. Full regression and
-real CONNECT remediation/verification remain pending. No live ledger or
-migration file edits, Neon changes, credentials, deployment or activation.
-Next: review PR and full regression; independently authorize isolated
-CONNECT ACL remediation only after inventory/review, then repeat checks
-before separately authorizing credentials.
+Python guard tests passed; both offline plans passed. PR #61 code head
+`7acc5d8` GitHub CI run 51970605666 completed successfully (verified
+2026-12-28). User-confirmed Windows regression for that code head:
+270 backend tests / 48 suites, 31 ML tests, 94 script tests (395 total);
+two fresh disposable databases, all 12 migrations and idempotent replay,
+frontend build, 9 lint warnings and zero errors. Targeted Windows checks:
+44 script and 3 Python tests passed; offline CONNECT plan passed.
+The optional disposable backup/restore rehearsal was not enabled/reported
+in this run; earlier successful rehearsal evidence is historical only.
+Repeat with `CROWDCAST_LOCAL_BACKUP_REHEARSAL=1` on the dedicated local
+cluster, with pg_dump and pg_restore on PATH; require restored ledger,
+synthetic marker and restored migration replay (see 7E.5 runbook).
+Actual cloud recovery and CONNECT remediation/verification remain separate
+gates. PR #61 was open and mergeable, one commit ahead and none behind
+main before this documentation-only update; verify CI on the new head
+before merge. No live ledger or migration file edits, Neon changes,
+credentials, deployment or activation. Next: confirm local backup rehearsal
+and latest PR CI; independently authorize isolated CONNECT ACL remediation
+only after inventory/review, then repeat checks before separately
+authorizing credentials.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
