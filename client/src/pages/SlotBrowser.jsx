@@ -5,20 +5,27 @@ import SlotCard from '../components/ui/SlotCard';
 import { LoadingState, EmptyState, ErrorState } from '../components/ui/States';
 import { todayString } from '../utils/formatters';
 import { Link } from 'react-router-dom';
+import { isBookableSlot, summarizeSlots, publishedSlots } from '../utils/venueDiscovery';
 
 export default function SlotBrowser() {
   const { slug } = useVenue();
   const [date, setDate] = useState(todayString());
   const [result, setResult] = useState(null);
+  const [openOnly, setOpenOnly] = useState(false);
   const [refresh, setRefresh] = useState(0);
   const current = result?.date === date && result.slug === slug && result.refresh === refresh ? result : null;
   const loading = !current;
   const slots = current?.slots || [];
   const error = current?.error;
+  const summary = summarizeSlots(slots);
+  const visible = openOnly ? slots.filter(isBookableSlot) : slots;
   useEffect(() => {
     const controller = new AbortController();
     slotsApi.list(date, slug, controller.signal)
-      .then(res => { if (!controller.signal.aborted) setResult({date, slug, refresh, slots: res.data}); })
+      .then(res => {
+        if (controller.signal.aborted) return;
+        setResult({date, slug, refresh, slots: publishedSlots(res.data)});
+      })
       .catch(err => { if (!controller.signal.aborted) setResult({date, slug, refresh, error: err.message}); });
     return () => controller.abort();
   }, [date, slug, refresh]);
@@ -30,7 +37,7 @@ export default function SlotBrowser() {
         <div className="page-header-section">
           <h1 className="page-title">Slot Availability</h1>
           <p style={{ color: 'var(--color-text-muted)', marginTop: 'var(--space-2)' }}>
-            Select a date to view available visit slots and their current capacity.
+            Select a date to view visit slots and booking capacity. Availability may change when you book.
           </p>
         </div>
 
@@ -56,6 +63,19 @@ export default function SlotBrowser() {
           </Link>
         </div>
 
+        {!loading && !error && slots.length > 0 && (
+          <>
+            <dl className="availability-summary" aria-label="Booking availability for selected date">
+              <div className="dashboard-metric"><dt className="dashboard-metric__label">Listed time slots</dt><dd className="dashboard-metric__value">{summary.total}</dd></div>
+              <div className="dashboard-metric"><dt className="dashboard-metric__label">Open for booking</dt><dd className="dashboard-metric__value">{summary.open ?? '—'}</dd></div>
+              <div className="dashboard-metric"><dt className="dashboard-metric__label">Remaining seats in open slots</dt><dd className="dashboard-metric__value">{summary.remaining ?? '—'}</dd></div>
+            </dl>
+            <div className="slot-filter-bar">
+              <label><input type="checkbox" checked={openOnly} onChange={e => setOpenOnly(e.target.checked)} /> Show open slots only</label>
+              <span className="muted">Booking capacity, not live crowd or a forecast. Last retrieved for the selected date.</span>
+            </div>
+          </>
+        )}
         {/* ── Slot grid ─── */}
         {loading && <LoadingState text="Loading slots…" />}
         {error && <ErrorState text={error} onRetry={() => setRefresh(n => n + 1)} />}
@@ -68,16 +88,20 @@ export default function SlotBrowser() {
           />
         )}
 
-        {!loading && !error && slots.length > 0 && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))', gap: 'var(--space-4)' }}>
-            {slots.map((slot) => (
+        {!loading && !error && slots.length > 0 && visible.length === 0 && (
+          <EmptyState title="No open slots match this filter" text="Show all listed slots or choose another date."
+            action={<button className="btn btn--secondary" onClick={() => setOpenOnly(false)}>Show all slots</button>} />
+        )}
+        {!loading && !error && visible.length > 0 && (
+          <div className="venue-slot-grid">
+            {visible.map((slot) => (
               <SlotCard key={slot.id} slot={slot} readOnly />
             ))}
           </div>
         )}
 
         {/* ── Legend ─── */}
-        {!loading && slots.length > 0 && (
+        {!loading && !error && visible.length > 0 && (
           <div style={{
             marginTop: 'var(--space-8)',
             padding: 'var(--space-4)',

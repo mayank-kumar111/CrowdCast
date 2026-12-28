@@ -1861,3 +1861,45 @@ html { scroll-padding-top: calc(var(--header-height) + 16px); }
   .page-content { display: block; }
   .ticket { color: #000; }
 }
+
+/* ── Module 9: published venue discovery ─────────────────────── */
+.discovery-filters {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr) auto;
+  gap: var(--space-4);
+  align-items: end;
+}
+.discovery-filters .form-field { min-width: 0; }
+.discovery-count { margin: 20px 0 12px; font-weight: 600; color: var(--color-text-muted); }
+.discovery-card { padding: 26px; min-height: 164px; justify-content: space-between; gap: 20px; }
+.discovery-card .card__title { overflow-wrap: anywhere; font-size: var(--text-xl); }
+.discovery-card .muted { overflow-wrap: anywhere; margin-top: 5px; }
+.venue-detail { padding-top: var(--space-5); }
+.venue-breadcrumb { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; color: var(--color-text-muted); font-size: var(--text-sm); margin-bottom: 12px; overflow-wrap: anywhere; }
+.venue-detail__panel {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: var(--space-4); padding: 24px clamp(20px, 4vw, 40px);
+  border-radius: var(--radius-lg); background: linear-gradient(120deg, #102B3B, #18524F); color: white;
+}
+.venue-detail__panel > div { min-width: 0; overflow-wrap: anywhere; }
+.venue-detail__panel h2 { font-size: clamp(1.5rem, 3vw, 2.25rem); font-weight: 750; letter-spacing: -.035em; line-height: 1.2; }
+.venue-detail__panel p { color: #E3EFEE; margin-top: 6px; }
+.venue-detail__panel a:focus-visible { outline-color: white; }
+.venue-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 0; border-bottom: 1px solid var(--color-border); }
+.venue-tab { display: inline-flex; align-items: center; min-height: 44px; padding: 8px 14px; color: var(--color-text-muted); text-decoration: none; font-weight: 600; border-radius: var(--radius-md); }
+.venue-tab.active { color: var(--color-primary); background: var(--color-primary-light); }
+.venue-tabs + * { min-width: 0; }
+.availability-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin: 0 0 20px; }
+.slot-filter-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.slot-filter-bar label { display: flex; gap: 9px; align-items: center; font-weight: 600; min-height: 44px; }
+.slot-filter-bar input { accent-color: var(--color-primary); width: 18px; height: 18px; }
+.venue-slot-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr)); gap: var(--space-4); }
+@media (max-width: 900px) {
+  .discovery-filters { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .discovery-search { grid-column: 1 / -1; }
+}
+@media (max-width: 540px) {
+  .discovery-filters, .availability-summary { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .venue-detail__panel > a { width: 100%; }
+  .venue-tab { padding: 8px 10px; }
+}

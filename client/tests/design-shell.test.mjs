@@ -9,7 +9,7 @@ let server, Header, Home, PlatformAccessContext;
 before(async () => {
   // Render the actual JSX without a browser, Clerk session, or backend.
   server = await createServer({ configFile: false, appType: 'custom',
-    esbuild: { jsx: 'automatic' }, server: { middlewareMode: true, hmr: false, watch: null } });
+    esbuild: { jsx: 'automatic' }, server: { middlewareMode: true, hmr: false, ws: false, watch: null } });
   ({ default: Header } = await server.ssrLoadModule('/src/components/layout/Header.jsx'));
   ({ default: Home } = await server.ssrLoadModule('/src/pages/Home.jsx'));
   ({ PlatformAccessContext } = await server.ssrLoadModule('/src/components/auth/platformAccessContext.js'));
