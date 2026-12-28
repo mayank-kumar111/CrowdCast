@@ -47,11 +47,11 @@ const role='api',config=cfg.roleConfig(role,env);
 const row={database,user:config.user,login:config.user,effective:config.user,address:'10.0.0.1',
   safe_login:true,no_privileged_membership:true,no_ddl:true,no_table_owner:true,effective_group:true,no_destructive_privileges:true,
   memberships:['crowdcast_api_runtime'],forecast_update:false,org_binding:false,location_activation:false,public_activation:false,
-  forecast_insert:true,booking_insert:true,visitor_read:true,delivery_claim:false,notification_read:true,attendance_read:true,booking_write:true,provider_read:false,cloud_safe:true};
+  forecast_insert:true,booking_insert:true,visitor_read:true,delivery_claim:false,notification_read:true,attendance_read:true,booking_write:true,provider_read:false,cloud_safe:true,cloud_connect_isolated:true};
 test('cloud catalog trusts verified TLS hostname not backend IP; rejects RLS, temp, elevated and mismatched roles',()=>{
   assert.equal(verifyCatalog(row,role,config),false);
   assert.equal(verifyCatalog(row,role,config,{directLoopback:false}),true);
-  for(const x of [{cloud_safe:false},{safe_login:false},{effective:'other'},{memberships:['crowdcast_worker_runtime']},{provider_read:true}])
+  for(const x of [{cloud_safe:false},{cloud_connect_isolated:false},{cloud_connect_isolated:undefined},{safe_login:false},{effective:'other'},{memberships:['crowdcast_worker_runtime']},{provider_read:true}])
     assert.equal(verifyCatalog({...row,...x},role,config,{directLoopback:false}),false);
 });
 test('single service preflight does not require other role credentials and rolls back scope',async()=>{

@@ -2,7 +2,7 @@
 
 require('dotenv').config();
 
-const crypto = require('crypto');
+const { migrationChecksum, matchesMigrationChecksum } = require('./migrationChecksum');
 const fs = require('fs');
 const path = require('path');
 const { pool } = require('./pool');
@@ -37,7 +37,7 @@ function loadMigrations() {
         ...parsed,
         filename,
         sql,
-        checksum: crypto.createHash('sha256').update(sql, 'utf8').digest('hex'),
+        checksum: migrationChecksum(sql),
       };
     })
     .filter(Boolean)
@@ -91,7 +91,7 @@ async function migrate() {
       if (previous) {
         if (
           previous.name !== migration.name ||
-          previous.checksum !== migration.checksum
+          !matchesMigrationChecksum(migration.sql, previous.checksum)
         ) {
           throw new Error(
             `Applied migration ${migration.version} does not match the repository file. ` +

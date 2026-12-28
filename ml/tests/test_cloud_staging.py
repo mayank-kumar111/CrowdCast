@@ -46,8 +46,8 @@ class CloudStagingTest(unittest.TestCase):
             def __init__(self, rows): self.rows = iter(rows); self.rollbacks = 0
             def cursor(self): return Cursor(self.rows)
             def rollback(self): self.rollbacks += 1
-        c = Connection([(DB, LOGIN, LOGIN)+(True,)*9, (None,), ("9007199254740993",), (None,)])
+        c = Connection([(DB, LOGIN, LOGIN)+(True,)*10, (None,), ("9007199254740993",), (None,)])
         verify_ml_login(c,DB)
         self.assertEqual(c.rollbacks,2)
         with self.assertRaises(RuntimeError):
-            verify_ml_login(Connection([(DB,LOGIN,LOGIN)+(True,)*8+(False,)]),DB)
+            verify_ml_login(Connection([(DB,LOGIN,LOGIN)+(True,)*9+(False,)]),DB)
