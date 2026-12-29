@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { analyticsApi } from '../api';
 import { LoadingState, EmptyState, ErrorState } from '../components/ui/States';
 import AnalyticsInsights from '../components/AnalyticsInsights';
+import { localRange, utilizationMaximum } from '../utils/analyticsVisuals';
 import { groupedTrends, groupedCsv } from '../utils/analyticsTrends';
 import { chartMaximum, normalizeAnalytics, percentLabel, validReportRange } from '../utils/analyticsReport';
 
@@ -29,8 +30,10 @@ function MetricCard({label,value,helper}) {
 
 export function AnalyticsReport({report}) {
   const [group,setGroup]=useState('daily');
+  const [view,setView]=useState('counts');
   if (!report.daily.length && !report.slots.length) return <EmptyState title="No records for this period" text="Choose another report range. No metrics or peaks are inferred without records." />;
-  const s=report.summary, rows=groupedTrends(report.daily,group), max=chartMaximum(rows);
+  const s=report.summary, rows=groupedTrends(report.daily,group), max=view==='counts'?chartMaximum(rows):utilizationMaximum(rows);
+  const isUtilization=view==='utilization';
   return <>
     <div className="analytics-report-heading"><div><h2 className="section-title">Overview</h2>
       <p className="muted">{formatDate(report.range.from)} – {formatDate(report.range.to)} · Recorded booking and entry data</p></div></div>
@@ -46,21 +49,21 @@ export function AnalyticsReport({report}) {
     </dl>
     <section className="card analytics-chart-panel" aria-labelledby="daily-trend-heading">
       <div className="analytics-report-heading"><div><h2 className="card__title" id="daily-trend-heading">Booking and attendance trend</h2>
-        <p className="muted">Visitor counts from dates with slot records. Shared scale: 0–{displayCount(max)}.</p></div>
+        <p className="muted">{isUtilization?'Capacity utilization from summed slot capacity.':'Visitor counts from dates with slot records.'} Shared scale: 0–{isUtilization?percentLabel(max):displayCount(max)}.</p></div>
         <div className="analytics-legend"><span><i className="analytics-key analytics-key--booked" aria-hidden="true"/>Booked</span><span><i className="analytics-key analytics-key--actual" aria-hidden="true"/>Recorded entries</span></div></div>
       <div className="analytics-group-controls"><label htmlFor="analytics-group">Group by</label><select id="analytics-group" className="form-input" value={group} onChange={e=>setGroup(e.target.value)}>
         <option value="daily">Day</option><option value="weekly">Week (Monday start)</option><option value="monthly">Month</option>
-      </select><button type="button" className="btn btn--secondary" disabled={!rows.length} onClick={()=>downloadText('venuedrishti-'+group+'-'+report.range.from+'-to-'+report.range.to+'.csv',groupedCsv(rows))}>Export grouped CSV</button></div>
+      </select><label htmlFor="analytics-view">Measure</label><select id="analytics-view" className="form-input" value={view} onChange={e=>setView(e.target.value)}><option value="counts">Visitor counts</option><option value="utilization">Capacity utilization</option></select><button type="button" className="btn btn--secondary" disabled={!rows.length} onClick={()=>downloadText('venuedrishti-'+group+'-'+report.range.from+'-to-'+report.range.to+'.csv',groupedCsv(rows))}>Export grouped CSV</button></div>
       <p className="muted">Week and month totals include only selected dates with records; partial periods are not extrapolated.</p>
       {!rows.length ? <EmptyState title="No daily records" /> :
         <div className="analytics-trend-list analytics-chart-scroll" role="region" aria-label="Visitor trend comparison" tabIndex={0}>
           {rows.map(day=><div className="analytics-trend-row" key={day.period}>
             <div className="analytics-trend-row__date">{group==='monthly'?day.period:formatDate(day.period)}</div>
             <div className="analytics-trend-row__bars">
-              {[['Booked',day.booked_visitors,'booked'],['Entries',day.actual_visitors,'actual']].map(([label,value,kind])=>
+              {(isUtilization?[['Booked',day.booked_utilization_percent,'booked'],['Entries',day.actual_utilization_percent,'actual']]:[['Booked',day.booked_visitors,'booked'],['Entries',day.actual_visitors,'actual']]).map(([label,value,kind])=>
                 <div className="analytics-bar-group" key={kind}><span className="analytics-bar__label">{label}</span>
-                <div className="analytics-bar" aria-hidden="true"><span className={'analytics-bar__fill analytics-bar__fill--'+kind} style={{width:(value/max*100)+'%'}}/></div>
-                <strong>{displayCount(value)}</strong></div>)}
+                <div className="analytics-bar" aria-hidden="true"><span className={'analytics-bar__fill analytics-bar__fill--'+kind} style={{width:(value==null?0:value/max*100)+'%'}}/></div>
+                <strong>{isUtilization?percentLabel(value):displayCount(value)}</strong></div>)}
             </div>
             <div className="analytics-trend-row__rate">{percentLabel(day.attendance_rate_percent)} recorded</div>
           </div>)}
@@ -155,6 +158,7 @@ export default function AnalyticsDashboard() {
   return <main className="page-main"><div className="container">
     <div className="dashboard-header"><div><div className="dashboard-eyebrow">Administration</div>
       <h1 className="page-title">Reports &amp; Analytics</h1><p className="dashboard-subtitle">Bookings, recorded attendance and capacity for your authorized venue.</p></div></div>
+    <div className="analytics-presets" aria-label="Date range presets">{[7,30,90].map(days=>{const range=localRange(days);return <button type="button" key={days} className="btn btn--secondary" aria-pressed={draft.from===range.from&&draft.to===range.to} onClick={()=>{setDraft(range);setQuery(null);}}>Last {days} days</button>;})}</div>
     <form className="analytics-filter" onSubmit={submit}>
       <div><label className="form-label" htmlFor="analytics-from">From</label><input id="analytics-from" className="form-input" type="date" value={draft.from} required onChange={e=>change('from',e.target.value)}/></div>
       <div><label className="form-label" htmlFor="analytics-to">To</label><input id="analytics-to" className="form-input" type="date" value={draft.to} required onChange={e=>change('to',e.target.value)}/></div>

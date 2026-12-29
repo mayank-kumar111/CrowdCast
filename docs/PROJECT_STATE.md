@@ -462,6 +462,18 @@ slot-hour utilization, observed forecast error chart and grouped CSV. Existing s
 authorization, and release gates unchanged. Snapshot: 36 UI tests (7 new), build passed,
 6 lint warnings/0 errors; full local regression, browser and latest PR CI pending.
 
+Module 11.2 completion: PR #71 merged at `96a4da98`; code-head CI 52578899832 passed.
+User-confirmed Windows regression on `da9a6c7`: 36 UI, 275 backend/49 suites,
+31 ML, 101 scripts, 12 migrations and replay, disposable backup/restore and restored
+replay, frontend build, 6 lint warnings/0 errors. Local report 9fa5c2107c99477993209d068e487394.
+Browser/mobile not confirmed.
+
+Module 11.3 (2026-12-30): [interactive analytics](MODULE11_3_INTERACTIVE_ANALYTICS.md).
+Date presets, count/utilization trend selector, weekday/slot-hour heatmap with cell
+details, and per-metric comparison bars. All derived from existing authorized data.
+Snapshot: 42 UI tests (6 new), frontend build passed, 6 lint warnings/0 errors;
+full local regression, visual smoke and latest PR CI pending. Release gates unchanged.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions
