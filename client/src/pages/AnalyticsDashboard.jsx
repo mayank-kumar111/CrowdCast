@@ -1,47 +1,81 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { analyticsApi } from '../api';
+import { LoadingState, EmptyState, ErrorState } from '../components/ui/States';
+import { chartMaximum, normalizeAnalytics, percentLabel, validReportRange } from '../utils/analyticsReport';
 
-function getToday() {
-  const now = new Date();
-  const pad = (value) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+function localDay(date = new Date()) {
+  const pad = n => String(n).padStart(2,'0');
+  return date.getFullYear()+'-'+pad(date.getMonth()+1)+'-'+pad(date.getDate());
 }
-// Hello i am pratik, get date and days
-function getDateDaysAgo(days) {
-  const now = new Date();
-  now.setDate(now.getDate() - days);
-  const pad = (value) => String(value).padStart(2, '0');
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+function initialRange() {
+  const today = new Date(), start = new Date(today);
+  start.setDate(start.getDate()-29);
+  return {from:localDay(start),to:localDay(today)};
 }
-
 function formatDate(value) {
-  if (!value) return '—';
-  return new Date(`${value}T00:00:00`).toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  });
+  return new Date(value+'T00:00:00Z').toLocaleDateString('en-IN',{day:'2-digit',month:'short',year:'numeric',timeZone:'UTC'});
 }
-
 function formatHour(hour) {
-  const start = Number(hour);
-  const suffix = start >= 12 ? 'PM' : 'AM';
-  const display = start % 12 || 12;
-  return `${display}:00 ${suffix}`;
+  return (hour%12||12)+':00 '+(hour>=12?'PM':'AM');
+}
+const displayCount = value => value.toLocaleString('en-IN');
+
+function MetricCard({label,value,helper}) {
+  return <div className="analytics-metric"><dt className="analytics-metric__label">{label}</dt>
+    <dd className="analytics-metric__value">{value}</dd><dd className="analytics-metric__helper">{helper}</dd></div>;
 }
 
-function MetricCard({ label, value, helper }) {
-  return (
-    <section className="analytics-metric">
-      <div className="analytics-metric__label">{label}</div>
-      <div className="analytics-metric__value">{value}</div>
-      <div className="analytics-metric__helper">{helper}</div>
+export function AnalyticsReport({report}) {
+  if (!report.daily.length && !report.slots.length) return <EmptyState title="No records for this period" text="Choose another report range. No metrics or peaks are inferred without records." />;
+  const s=report.summary, max=chartMaximum(report.daily);
+  return <>
+    <div className="analytics-report-heading"><div><h2 className="section-title">Overview</h2>
+      <p className="muted">{formatDate(report.range.from)} – {formatDate(report.range.to)} · Recorded booking and entry data</p></div></div>
+    <dl className="analytics-metrics-grid analytics-overview">
+      <MetricCard label="Bookings" value={displayCount(s.total_bookings)} helper="Non-cancelled bookings" />
+      <MetricCard label="Booked visitors" value={displayCount(s.booked_visitors)} helper="Non-cancelled reservations" />
+      <MetricCard label="Recorded entries" value={displayCount(s.actual_visitors)} helper="Entry scan visitor counts" />
+      <MetricCard label="Recorded attendance rate" value={percentLabel(s.attendance_rate_percent)} helper="Entries ÷ booked visitors" />
+      <MetricCard label="Booked utilization" value={percentLabel(s.booked_utilization_percent)} helper="Booked visitors ÷ listed capacity" />
+      <MetricCard label="Actual utilization" value={percentLabel(s.actual_utilization_percent)} helper="Recorded entries ÷ listed capacity" />
+      <MetricCard label="Cancelled bookings" value={displayCount(s.cancelled_bookings)} helper="Across selected dates" />
+      <MetricCard label="Listed capacity" value={displayCount(s.capacity)} helper="Sum of listed visit-slot capacity" />
+    </dl>
+    <section className="card analytics-chart-panel" aria-labelledby="daily-trend-heading">
+      <div className="analytics-report-heading"><div><h2 className="card__title" id="daily-trend-heading">Booking and attendance trend</h2>
+        <p className="muted">Visitor counts on dates with slot records. Shared scale: 0–{displayCount(max)}.</p></div>
+        <div className="analytics-legend"><span><i className="analytics-key analytics-key--booked" aria-hidden="true"/>Booked</span><span><i className="analytics-key analytics-key--actual" aria-hidden="true"/>Recorded entries</span></div></div>
+      {!report.daily.length ? <EmptyState title="No daily records" /> :
+        <div className="analytics-trend-list analytics-chart-scroll" role="region" aria-label="Daily visitor comparison" tabIndex={0}>
+          {report.daily.map(day=><div className="analytics-trend-row" key={day.date}>
+            <div className="analytics-trend-row__date">{formatDate(day.date)}</div>
+            <div className="analytics-trend-row__bars">
+              {[['Booked',day.booked_visitors,'booked'],['Entries',day.actual_visitors,'actual']].map(([label,value,kind])=>
+                <div className="analytics-bar-group" key={kind}><span className="analytics-bar__label">{label}</span>
+                <div className="analytics-bar" aria-hidden="true"><span className={'analytics-bar__fill analytics-bar__fill--'+kind} style={{width:(value/max*100)+'%'}}/></div>
+                <strong>{displayCount(value)}</strong></div>)}
+            </div>
+            <div className="analytics-trend-row__rate">{percentLabel(day.attendance_rate_percent)} recorded</div>
+          </div>)}
+        </div>}
+      <p className="muted analytics-caveat">Entries reflect recorded scans, not necessarily unique visitors or complete attendance. Missing scans do not establish no-shows. Rates can exceed 100%; — means no denominator.</p>
     </section>
-  );
-}
-
-function percent(value) {
-  return `${Number(value || 0).toFixed(2)}%`;
+    <section className="analytics-insights" aria-label="Period insights">
+      <article className="analytics-insight-card"><div className="analytics-insight-card__label">Peak recorded day</div><div className="analytics-insight-card__value">{report.peak_day?formatDate(report.peak_day.date):'No recorded entries'}</div>
+        {report.peak_day&&<p className="analytics-insight-card__meta">{displayCount(report.peak_day.actual_visitors)} entries</p>}</article>
+      <article className="analytics-insight-card"><div className="analytics-insight-card__label">Peak recorded slot hour</div><div className="analytics-insight-card__value">{report.peak_hours[0]?formatHour(report.peak_hours[0].start_hour):'No recorded entries'}</div>
+        {report.peak_hours[0]&&<p className="analytics-insight-card__meta">{displayCount(report.peak_hours[0].actual_visitors)} entries by slot start hour</p>}</article>
+      <article className="analytics-insight-card"><div className="analytics-insight-card__label">Visitors per booking</div><div className="analytics-insight-card__value">{s.average_visitors_per_booking==null?'—':s.average_visitors_per_booking.toFixed(1)}</div><p className="analytics-insight-card__meta">Non-cancelled bookings</p></article>
+    </section>
+    <section className="dashboard-section" aria-labelledby="top-slots-heading">
+      <h2 className="dashboard-section__title" id="top-slots-heading">Top slots by recorded attendance</h2>
+      {report.top_slots.length?<div className="table-wrapper"><table className="data-table"><thead><tr>
+        {['Date','Time','Booked','Recorded entries','Attendance rate','Actual utilization'].map(label=><th key={label} scope="col">{label}</th>)}
+      </tr></thead><tbody>{report.top_slots.map(slot=><tr key={slot.slot_id}><td>{formatDate(slot.date)}</td><td>{slot.start_time.slice(0,5)}–{slot.end_time.slice(0,5)}</td>
+        <td>{slot.booked_visitors}</td><td>{slot.actual_visitors}</td><td>{percentLabel(slot.attendance_rate_percent)}</td><td>{percentLabel(slot.actual_utilization_percent)}</td></tr>)}</tbody></table></div>:
+        <EmptyState title="No recorded slot attendance" text="No highest-attendance slot can be identified from the recorded entries."/>}
+    </section>
+  </>;
 }
 
 function escapeCsv(value) {
@@ -66,316 +100,59 @@ function downloadCsv(filename, columns, rows) {
   URL.revokeObjectURL(url);
 }
 
+function ReportExports({report}) {
+  const {from,to}=report.range;
+  const exportDaily=()=>downloadCsv('venuedrishti-daily-'+from+'-to-'+to+'.csv',
+    ['Date','Total Bookings','Cancelled Bookings','Booked Visitors','Actual Visitors','Attendance Rate %','Booked Utilization %','Actual Utilization %'],
+    report.daily.map(day=>({'Date':day.date,'Total Bookings':day.total_bookings,'Cancelled Bookings':day.cancelled_bookings,
+      'Booked Visitors':day.booked_visitors,'Actual Visitors':day.actual_visitors,'Attendance Rate %':day.attendance_rate_percent,
+      'Booked Utilization %':day.booked_utilization_percent,'Actual Utilization %':day.actual_utilization_percent})));
+  const exportSlots=()=>downloadCsv('venuedrishti-slots-'+from+'-to-'+to+'.csv',
+    ['Date','Start Time','End Time','Capacity','Bookings','Booked Visitors','Actual Visitors','Attendance Rate %','Booked Utilization %','Actual Utilization %'],
+    report.slots.map(slot=>({'Date':slot.date,'Start Time':slot.start_time.slice(0,5),'End Time':slot.end_time.slice(0,5),'Capacity':slot.capacity,
+      'Bookings':slot.total_bookings,'Booked Visitors':slot.booked_visitors,'Actual Visitors':slot.actual_visitors,
+      'Attendance Rate %':slot.attendance_rate_percent,'Booked Utilization %':slot.booked_utilization_percent,'Actual Utilization %':slot.actual_utilization_percent})));
+  return <section className="analytics-export-panel" aria-label="Report exports">
+    <div><h2 className="analytics-export-panel__title">Export reports</h2><p className="muted">CSV files for the displayed date range.</p></div>
+    <div className="analytics-header-actions"><button type="button" className="btn btn--secondary" disabled={!report.daily.length} onClick={exportDaily}>Export Daily CSV</button>
+      <button type="button" className="btn btn--secondary" disabled={!report.slots.length} onClick={exportSlots}>Export Slots CSV</button></div>
+  </section>;
+}
+
+// The existing AdminRoute remounts on verified session/organization changes.
 export default function AnalyticsDashboard() {
-  const [from, setFrom] = useState(getDateDaysAgo(30));
-  const [to, setTo] = useState(getToday);
-  const [analytics, setAnalytics] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
-
-  async function loadAnalytics(event) {
-    event?.preventDefault();
-    setLoading(true);
-    setError('');
-
-    try {
-      const response = await analyticsApi.getSummary(from, to);
-      setAnalytics(response.data);
-    } catch (err) {
-      setAnalytics(null);
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
+  const [draft,setDraft]=useState(initialRange);
+  const [query,setQuery]=useState(()=>({...draft}));
+  const [result,setResult]=useState(null);
+  const valid=validReportRange(draft.from,draft.to);
+  const current=result?.query===query?result:null;
+  const busy=Boolean(query&&!current);
+  useEffect(()=>{
+    if(!query)return;
+    const controller=new AbortController();
+    analyticsApi.getSummary(query.from,query.to,controller.signal)
+      .then(res=>{if(!controller.signal.aborted)setResult({query,report:normalizeAnalytics(res.data,query.from,query.to)});})
+      .catch(err=>{if(!controller.signal.aborted)setResult({query,error:err.message});});
+    return ()=>controller.abort();
+  },[query]);
+  function change(field,value) {
+    setDraft(old=>({...old,[field]:value}));setQuery(null);
   }
-
-  useEffect(() => {
-    loadAnalytics();
-  }, []);
-
-  const maxDailyBooked = useMemo(
-    () => Math.max(...(analytics?.daily || []).map((day) => day.booked_visitors), 1),
-    [analytics]
-  );
-
-  const topSlots = useMemo(
-    () => [...(analytics?.slots || [])]
-      .sort((a, b) => b.actual_visitors - a.actual_visitors || b.booked_visitors - a.booked_visitors)
-      .slice(0, 8),
-    [analytics]
-  );
-
-  return (
-    <main className="page-main">
-      <div className="container">
-        <div className="dashboard-header">
-          <div>
-            <div className="dashboard-eyebrow">Administration</div>
-            <h1 className="page-title">Reports &amp; Analytics</h1>
-            <p className="dashboard-subtitle">
-              Historical booking, attendance, utilization, and peak-demand analysis.
-            </p>
-          </div>
-        </div>
-
-        <form className="analytics-filter" onSubmit={loadAnalytics}>
-          <div>
-            <label className="form-label" htmlFor="analytics-from">From</label>
-            <input
-              id="analytics-from"
-              className="form-input"
-              type="date"
-              value={from}
-              onChange={(event) => setFrom(event.target.value)}
-              required
-            />
-          </div>
-          <div>
-            <label className="form-label" htmlFor="analytics-to">To</label>
-            <input
-              id="analytics-to"
-              className="form-input"
-              type="date"
-              value={to}
-              onChange={(event) => setTo(event.target.value)}
-              required
-            />
-          </div>
-          <button className="btn btn--primary" type="submit" disabled={loading}>
-            {loading ? 'Loading…' : 'Generate Report'}
-          </button>
-        </form>
-
-        {analytics ? (
-          <section className="analytics-export-panel" aria-label="Report exports">
-            <div>
-              <h2 className="analytics-export-panel__title">Export Reports</h2>
-              <p className="analytics-export-panel__subtitle">
-                Download the currently displayed report data as CSV files.
-              </p>
-            </div>
-            <div className="analytics-header-actions">
-              <button
-                className="btn btn--secondary"
-                type="button"
-                onClick={() => downloadCsv(
-                  `venuedrishti-daily-${from}-to-${to}.csv`,
-                  ['Date', 'Total Bookings', 'Cancelled Bookings', 'Booked Visitors', 'Actual Visitors', 'Attendance Rate %', 'Booked Utilization %', 'Actual Utilization %'],
-                  analytics.daily.map((day) => ({
-                    Date: day.date,
-                    'Total Bookings': day.total_bookings,
-                    'Cancelled Bookings': day.cancelled_bookings,
-                    'Booked Visitors': day.booked_visitors,
-                    'Actual Visitors': day.actual_visitors,
-                    'Attendance Rate %': day.attendance_rate_percent,
-                    'Booked Utilization %': day.booked_utilization_percent,
-                    'Actual Utilization %': day.actual_utilization_percent,
-                  }))
-                )}
-              >
-                Export Daily CSV
-              </button>
-
-              <button
-                className="btn btn--secondary"
-                type="button"
-                onClick={() => downloadCsv(
-                  `venuedrishti-slots-${from}-to-${to}.csv`,
-                  ['Date', 'Start Time', 'End Time', 'Capacity', 'Bookings', 'Booked Visitors', 'Actual Visitors', 'Attendance Rate %', 'Booked Utilization %', 'Actual Utilization %'],
-                  analytics.slots.map((slot) => ({
-                    Date: slot.date,
-                    'Start Time': String(slot.start_time).slice(0, 5),
-                    'End Time': String(slot.end_time).slice(0, 5),
-                    Capacity: slot.capacity,
-                    Bookings: slot.total_bookings,
-                    'Booked Visitors': slot.booked_visitors,
-                    'Actual Visitors': slot.actual_visitors,
-                    'Attendance Rate %': slot.attendance_rate_percent,
-                    'Booked Utilization %': slot.booked_utilization_percent,
-                    'Actual Utilization %': slot.actual_utilization_percent,
-                  }))
-                )}
-              >
-                Export Slots CSV
-              </button>
-            </div>
-          </section>
-        ) : null}
-
-        {error ? <div className="alert alert--error">{error}</div> : null}
-
-        {loading && !analytics ? (
-          <div className="loading-state">
-            <div className="loading-state__spinner" />
-            <div className="loading-state__text">Building analytics report…</div>
-          </div>
-        ) : analytics ? (
-          <>
-            <section className="analytics-metrics-grid">
-              <MetricCard
-                label="Booked visitors"
-                value={analytics.summary.booked_visitors}
-                helper="Non-cancelled bookings"
-              />
-              <MetricCard
-                label="Actual visitors"
-                value={analytics.summary.actual_visitors}
-                helper="Recorded entries"
-              />
-              <MetricCard
-                label="Attendance rate"
-                value={percent(analytics.summary.attendance_rate_percent)}
-                helper="Actual vs booked"
-              />
-              <MetricCard
-                label="Booked utilization"
-                value={percent(analytics.summary.booked_utilization_percent)}
-                helper="Capacity reserved"
-              />
-              <MetricCard
-                label="Actual utilization"
-                value={percent(analytics.summary.actual_utilization_percent)}
-                helper="Capacity actually used"
-              />
-              <MetricCard
-                label="Cancelled bookings"
-                value={analytics.summary.cancelled_bookings}
-                helper="Across selected range"
-              />
-            </section>
-
-            <section className="analytics-insights">
-              <article className="analytics-insight-card">
-                <div className="analytics-insight-card__label">Peak day</div>
-                <div className="analytics-insight-card__value">
-                  {analytics.peak_day ? formatDate(analytics.peak_day.date) : 'No data'}
-                </div>
-                <div className="analytics-insight-card__meta">
-                  {analytics.peak_day
-                    ? `${analytics.peak_day.actual_visitors} actual visitors · ${analytics.peak_day.booked_visitors} booked`
-                    : 'No visitor activity in this range'}
-                </div>
-              </article>
-
-              <article className="analytics-insight-card">
-                <div className="analytics-insight-card__label">Peak hour</div>
-                <div className="analytics-insight-card__value">
-                  {analytics.peak_hours?.[0] ? formatHour(analytics.peak_hours[0].start_hour) : 'No data'}
-                </div>
-                <div className="analytics-insight-card__meta">
-                  {analytics.peak_hours?.[0]
-                    ? `${analytics.peak_hours[0].actual_visitors} actual visitors · ${analytics.peak_hours[0].booked_visitors} booked`
-                    : 'No visitor activity in this range'}
-                </div>
-              </article>
-
-              <article className="analytics-insight-card">
-                <div className="analytics-insight-card__label">Average visitors / booking</div>
-                <div className="analytics-insight-card__value">
-                  {analytics.summary.average_visitors_per_booking}
-                </div>
-                <div className="analytics-insight-card__meta">
-                  Based on {analytics.summary.total_bookings} non-cancelled bookings
-                </div>
-              </article>
-            </section>
-
-            <section className="dashboard-section">
-              <div className="dashboard-section__header">
-                <div>
-                  <h2 className="dashboard-section__title">Daily visitor trend</h2>
-                  <p className="dashboard-section__subtitle">
-                    Booked versus actual visitors for each active date.
-                  </p>
-                </div>
-              </div>
-
-              {analytics.daily.length ? (
-                <div className="analytics-trend-list">
-                  {analytics.daily.map((day) => (
-                    <div className="analytics-trend-row" key={day.date}>
-                      <div className="analytics-trend-row__date">{formatDate(day.date)}</div>
-                      <div className="analytics-trend-row__bars">
-                        <div className="analytics-bar-group">
-                          <span className="analytics-bar__label">Booked</span>
-                          <div className="analytics-bar">
-                            <span
-                              className="analytics-bar__fill analytics-bar__fill--booked"
-                              style={{ width: `${Math.min((day.booked_visitors / maxDailyBooked) * 100, 100)}%` }}
-                            />
-                          </div>
-                          <strong>{day.booked_visitors}</strong>
-                        </div>
-                        <div className="analytics-bar-group">
-                          <span className="analytics-bar__label">Actual</span>
-                          <div className="analytics-bar">
-                            <span
-                              className="analytics-bar__fill analytics-bar__fill--actual"
-                              style={{ width: `${Math.min((day.actual_visitors / maxDailyBooked) * 100, 100)}%` }}
-                            />
-                          </div>
-                          <strong>{day.actual_visitors}</strong>
-                        </div>
-                      </div>
-                      <div className="analytics-trend-row__rate">
-                        {percent(day.attendance_rate_percent)} attendance
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="empty-state">
-                  <div className="empty-state__text">No daily records for this date range.</div>
-                </div>
-              )}
-            </section>
-
-            <section className="dashboard-section">
-              <div className="dashboard-section__header">
-                <div>
-                  <h2 className="dashboard-section__title">Top slots by actual attendance</h2>
-                  <p className="dashboard-section__subtitle">
-                    Highest-traffic slots in the selected period.
-                  </p>
-                </div>
-              </div>
-
-              {topSlots.length ? (
-                <div className="table-wrapper">
-                  <table className="data-table" aria-label="Analytics slot report">
-                    <thead>
-                      <tr>
-                        <th>Date</th>
-                        <th>Time</th>
-                        <th>Booked</th>
-                        <th>Actual</th>
-                        <th>Attendance</th>
-                        <th>Utilization</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {topSlots.map((slot) => (
-                        <tr key={slot.slot_id}>
-                          <td>{formatDate(slot.date)}</td>
-                          <td>{String(slot.start_time).slice(0, 5)}–{String(slot.end_time).slice(0, 5)}</td>
-                          <td>{slot.booked_visitors}</td>
-                          <td><strong>{slot.actual_visitors}</strong></td>
-                          <td>{percent(slot.attendance_rate_percent)}</td>
-                          <td>{percent(slot.actual_utilization_percent)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              ) : (
-                <div className="empty-state">
-                  <div className="empty-state__text">No slot records for this date range.</div>
-                </div>
-              )}
-            </section>
-          </>
-        ) : null}
-      </div>
-    </main>
-  );
+  function submit(event) {
+    event.preventDefault();if(valid)setQuery({...draft});
+  }
+  return <main className="page-main"><div className="container">
+    <div className="dashboard-header"><div><div className="dashboard-eyebrow">Administration</div>
+      <h1 className="page-title">Reports &amp; Analytics</h1><p className="dashboard-subtitle">Bookings, recorded attendance and capacity for your authorized venue.</p></div></div>
+    <form className="analytics-filter" onSubmit={submit}>
+      <div><label className="form-label" htmlFor="analytics-from">From</label><input id="analytics-from" className="form-input" type="date" value={draft.from} required onChange={e=>change('from',e.target.value)}/></div>
+      <div><label className="form-label" htmlFor="analytics-to">To</label><input id="analytics-to" className="form-input" type="date" value={draft.to} required onChange={e=>change('to',e.target.value)}/></div>
+      <button className="btn btn--primary" type="submit" disabled={!valid||busy}>{busy?'Loading…':'Generate report'}</button>
+    </form>
+    {!valid&&<p role="status">Select an ordered date range of at most 366 calendar days.</p>}
+    {!query&&valid&&<EmptyState title="Date range updated" text="Generate a report to view results for this period."/>}
+    {busy&&<LoadingState text="Building analytics report…"/>}
+    {current?.error&&<ErrorState text={current.error} onRetry={()=>setQuery({...draft})}/>}
+    {current?.report&&<><AnalyticsReport report={current.report}/><ReportExports report={current.report}/></>}
+  </div></main>;
 }

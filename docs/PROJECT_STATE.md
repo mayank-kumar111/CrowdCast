@@ -440,6 +440,16 @@ warnings/0 errors) passed. Latest PR CI and local visual confirmation
 pending; actual ML service and full regression not verified. No
 authorization, hosted runtime or release-gate changes.
 
+Module 11.1 (2026-12-29): [advanced analytics dashboard](MODULE11_1_ANALYTICS_DASHBOARD.md).
+PR #67 merged; prior CI 52264507836 passed. Current main preserved.
+Existing authorized summary API/operational scope; eight KPIs, common-scale
+booked/recorded daily bars, truthful missing evidence, date-scoped loading
+and export, responsive report layout, timezone-safe calendar projections.
+Snapshot: 29 UI tests (8 new), 1 mocked backend contract test, frontend build,
+6 existing lint warnings/0 errors. Mobbin returned invalid-argument errors;
+existing design system retained. Full local regression, browser smoke and
+latest CI pending; no cloud or tenant release changes.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions
