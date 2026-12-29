@@ -1,5 +1,6 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Routes, Route } from 'react-router-dom';
+import PwaStatus from './components/PwaStatus.jsx';
 import Header from './components/layout/Header';
 import Footer from './components/layout/Footer';
 import ProtectedRoute from './components/auth/ProtectedRoute';
@@ -70,6 +71,7 @@ export default function App() {
         <div className="page-shell">
           <a className="skip-link" href="#main-content">Skip to main content</a>
           <Header />
+          <PwaStatus />
           <div className="page-content" id="main-content" tabIndex={-1}>
           <Suspense fallback={<RouteLoading />}>
             <Routes>

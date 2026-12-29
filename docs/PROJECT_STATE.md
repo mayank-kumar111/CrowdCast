@@ -501,6 +501,19 @@ No model load, training, publication or live dataset audit executed. Snapshot: 5
 (3 new), 8 Python audit tests, build passed, 6 lint warnings/0 errors. Full regression,
 browser and latest PR CI pending. Existing hosted release gates unchanged.
 
+Module 13 completion: PR #74 merged at `535950ef`; code-head CI 52605747695 passed.
+User-confirmed Windows regression on `9470b09`: 52 UI, 276 backend/50 suites,
+39 ML, 101 script tests, 12 migrations/replay, disposable backup/restore and restored
+replay, frontend build, 6 lint warnings/0 errors.
+Local report 5c06eae179074e42911cc53d757c66a9. No real-data model accuracy verified.
+
+Module 14 (2026-12-30): [PWA and mobile experience](MODULE14_PWA_MOBILE.md).
+Production-only worker, install manifest and brand icons, static offline fallback
+(no runtime caching or queued writes), connectivity warning, mobile scanner and
+ticket layout. Snapshot: 60 UI tests (8 new), frontend build passed, 6 existing
+lint warnings/0 errors. Browser launch unavailable in executor; full regression,
+real device install/camera and PR CI pending. Hosted release gates unchanged.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions

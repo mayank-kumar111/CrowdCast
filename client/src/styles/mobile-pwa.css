@@ -1,0 +1,14 @@
+.pwa-status { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: var(--space-3); padding: var(--space-3) var(--space-4); background: var(--color-primary-faint); border-bottom: 1px solid var(--color-border); }
+.pwa-status p { margin: 0; }
+.scanner-action-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(280px, 360px); gap: var(--space-6); margin-top: var(--space-6); }
+.scanner-history-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-4); margin-bottom: var(--space-5); overflow-wrap: anywhere; }
+.ticket-actions { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-top: var(--space-6); }
+.ticket__qr svg { width: 160px; height: auto; max-width: 100%; }
+.ticket__ref-value { overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .scanner-action-grid, .scanner-history-grid { grid-template-columns: minmax(0, 1fr); }
+  .scanner-actions .btn, .ticket-actions .btn, .pwa-status .btn { min-height: 48px; }
+  .ticket-actions .btn { flex: 1 1 100%; }
+  .scanner-actions .form-input, .scanner-actions .form-select { min-height: 48px; font-size: 16px; }
+}
+@media print { .pwa-status, .ticket-actions { display: none !important; } }
