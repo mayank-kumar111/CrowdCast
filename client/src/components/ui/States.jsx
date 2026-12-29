@@ -5,6 +5,10 @@ export function LoadingState({ text = 'Loading…' }) {
     <div className="loading-state" aria-live="polite" aria-label={text}>
       <div className="loading-state__spinner" aria-hidden="true" />
       <p className="loading-state__text">{text}</p>
+      <div className="loading-skeleton" aria-hidden="true">
+        <div className="loading-skeleton__bar" />
+        <div className="loading-skeleton__bar loading-skeleton__bar--short" />
+      </div>
     </div>
   );
 }
