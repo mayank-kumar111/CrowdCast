@@ -99,7 +99,7 @@ export const authApi = {
 };
 
 export const dashboardApi = {
-  getSummary: (date) => api.get('/dashboard/summary', { params: { date } }),
+  getSummary: (date, signal) => api.get('/dashboard/summary', { params: { date }, signal }),
 };
 
 export const analyticsApi = {

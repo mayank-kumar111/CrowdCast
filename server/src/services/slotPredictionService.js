@@ -14,7 +14,7 @@ async function getSlotPrediction(slotId, locationId = null, { includeLocation = 
     `SELECT
        s.id,
        s.location_id::text AS location_id,
-       s.date,
+       to_char(s.date, 'YYYY-MM-DD') AS date,
        s.start_time,
        s.end_time,
        s.capacity,
@@ -86,3 +86,4 @@ async function getPeakPeriods({ date, limit = 5, locationId = null } = {}) {
 }
 
 module.exports = { getSlotPrediction, getPeakPeriods };
+

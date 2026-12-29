@@ -30,7 +30,7 @@ async function getDashboardSummary(date, locationId = null) {
       await client.query(
         `SELECT
            id,
-           date,
+           to_char(date, 'YYYY-MM-DD') AS date,
            start_time,
            end_time,
            capacity,
@@ -115,3 +115,4 @@ async function getDashboardSummary(date, locationId = null) {
 }
 
 module.exports = { getDashboardSummary };
+
