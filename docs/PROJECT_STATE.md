@@ -450,6 +450,18 @@ Snapshot: 29 UI tests (8 new), 1 mocked backend contract test, frontend build,
 existing design system retained. Full local regression, browser smoke and
 latest CI pending; no cloud or tenant release changes.
 
+Module 11.1 completion: PR #70 merged at `9909b684`; code-head CI 52576305529 passed.
+User-confirmed Windows regression on prior code `8f63f77`: 29 UI, 275 backend/49 suites,
+31 ML, 101 scripts, 12 migrations/replay, disposable backup/restore and restored
+replay, frontend build and 6 lint warnings/0 errors. Local report b4cd3763e7714a21bc1a8178bf105dd6.
+Browser/mobile not confirmed; no hosted evidence.
+
+Module 11.2: [advanced reporting](MODULE11_2_ADVANCED_REPORTING.md).
+Daily/weekly/monthly groupings, equal-length previous-period comparison, cancellations,
+slot-hour utilization, observed forecast error chart and grouped CSV. Existing scoped APIs,
+authorization, and release gates unchanged. Snapshot: 36 UI tests (7 new), build passed,
+6 lint warnings/0 errors; full local regression, browser and latest PR CI pending.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions

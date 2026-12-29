@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { analyticsApi } from '../api';
 import { LoadingState, EmptyState, ErrorState } from '../components/ui/States';
+import AnalyticsInsights from '../components/AnalyticsInsights';
+import { groupedTrends, groupedCsv } from '../utils/analyticsTrends';
 import { chartMaximum, normalizeAnalytics, percentLabel, validReportRange } from '../utils/analyticsReport';
 
 function localDay(date = new Date()) {
@@ -26,8 +28,9 @@ function MetricCard({label,value,helper}) {
 }
 
 export function AnalyticsReport({report}) {
+  const [group,setGroup]=useState('daily');
   if (!report.daily.length && !report.slots.length) return <EmptyState title="No records for this period" text="Choose another report range. No metrics or peaks are inferred without records." />;
-  const s=report.summary, max=chartMaximum(report.daily);
+  const s=report.summary, rows=groupedTrends(report.daily,group), max=chartMaximum(rows);
   return <>
     <div className="analytics-report-heading"><div><h2 className="section-title">Overview</h2>
       <p className="muted">{formatDate(report.range.from)} – {formatDate(report.range.to)} · Recorded booking and entry data</p></div></div>
@@ -43,12 +46,16 @@ export function AnalyticsReport({report}) {
     </dl>
     <section className="card analytics-chart-panel" aria-labelledby="daily-trend-heading">
       <div className="analytics-report-heading"><div><h2 className="card__title" id="daily-trend-heading">Booking and attendance trend</h2>
-        <p className="muted">Visitor counts on dates with slot records. Shared scale: 0–{displayCount(max)}.</p></div>
+        <p className="muted">Visitor counts from dates with slot records. Shared scale: 0–{displayCount(max)}.</p></div>
         <div className="analytics-legend"><span><i className="analytics-key analytics-key--booked" aria-hidden="true"/>Booked</span><span><i className="analytics-key analytics-key--actual" aria-hidden="true"/>Recorded entries</span></div></div>
-      {!report.daily.length ? <EmptyState title="No daily records" /> :
-        <div className="analytics-trend-list analytics-chart-scroll" role="region" aria-label="Daily visitor comparison" tabIndex={0}>
-          {report.daily.map(day=><div className="analytics-trend-row" key={day.date}>
-            <div className="analytics-trend-row__date">{formatDate(day.date)}</div>
+      <div className="analytics-group-controls"><label htmlFor="analytics-group">Group by</label><select id="analytics-group" className="form-input" value={group} onChange={e=>setGroup(e.target.value)}>
+        <option value="daily">Day</option><option value="weekly">Week (Monday start)</option><option value="monthly">Month</option>
+      </select><button type="button" className="btn btn--secondary" disabled={!rows.length} onClick={()=>downloadText('venuedrishti-'+group+'-'+report.range.from+'-to-'+report.range.to+'.csv',groupedCsv(rows))}>Export grouped CSV</button></div>
+      <p className="muted">Week and month totals include only selected dates with records; partial periods are not extrapolated.</p>
+      {!rows.length ? <EmptyState title="No daily records" /> :
+        <div className="analytics-trend-list analytics-chart-scroll" role="region" aria-label="Visitor trend comparison" tabIndex={0}>
+          {rows.map(day=><div className="analytics-trend-row" key={day.period}>
+            <div className="analytics-trend-row__date">{group==='monthly'?day.period:formatDate(day.period)}</div>
             <div className="analytics-trend-row__bars">
               {[['Booked',day.booked_visitors,'booked'],['Entries',day.actual_visitors,'actual']].map(([label,value,kind])=>
                 <div className="analytics-bar-group" key={kind}><span className="analytics-bar__label">{label}</span>
@@ -89,6 +96,10 @@ function downloadCsv(filename, columns, rows) {
     ...rows.map((row) => columns.map((column) => escapeCsv(row[column])).join(',')),
   ].join('\n');
 
+  downloadText(filename,csv);
+}
+
+function downloadText(filename,csv) {
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -153,6 +164,6 @@ export default function AnalyticsDashboard() {
     {!query&&valid&&<EmptyState title="Date range updated" text="Generate a report to view results for this period."/>}
     {busy&&<LoadingState text="Building analytics report…"/>}
     {current?.error&&<ErrorState text={current.error} onRetry={()=>setQuery({...draft})}/>}
-    {current?.report&&<><AnalyticsReport report={current.report}/><ReportExports report={current.report}/></>}
+    {current?.report&&<><AnalyticsReport report={current.report}/>{(current.report.daily.length>0||current.report.slots.length>0)&&<AnalyticsInsights key={current.report.range.from+current.report.range.to} report={current.report}/>}<ReportExports report={current.report}/></>}
   </div></main>;
 }

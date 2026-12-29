@@ -1,0 +1,11 @@
+.analytics-detail-panel { margin: var(--space-6) 0; min-width: 0; }
+.analytics-detail-panel > .btn { margin: var(--space-3) 0; }
+.analytics-detail-panel .table-wrapper { margin-top: var(--space-3); }
+.analytics-error-chart { display: grid; gap: var(--space-3); margin: var(--space-4) 0; }
+.analytics-error-chart .analytics-bar-group { grid-template-columns: minmax(7rem, 10rem) minmax(3rem, 1fr) auto; }
+.analytics-group-controls { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); margin: var(--space-3) 0; }
+.analytics-group-controls select { width: auto; }
+@media(max-width:540px) {
+  .analytics-error-chart .analytics-bar-group { grid-template-columns: minmax(5rem, 7rem) minmax(2rem,1fr) auto; }
+  .analytics-group-controls select { width: 100%; }
+}
