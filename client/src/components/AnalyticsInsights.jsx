@@ -4,6 +4,7 @@ import {LoadingState,EmptyState,ErrorState} from './ui/States';
 import {normalizeAnalytics,percentLabel} from '../utils/analyticsReport';
 import {accuracyEvidence} from '../utils/forecastPlanning';
 import {cancellationRate,comparePeriods,hourlyUtilization,previousPeriod} from '../utils/analyticsTrends';
+import {ActivityHeatmap,ComparisonBars} from './AnalyticsVisuals';
 import './AnalyticsInsights.css';
 
 const labels={total_bookings:'Non-cancelled bookings',booked_visitors:'Booked visitors',actual_visitors:'Recorded entries',cancelled_bookings:'Cancelled bookings'};
@@ -13,10 +14,10 @@ const signed=n=>(n>0?'+':'')+number(n);
 export function ReportComparison({report,previous}) {
   const rows=comparePeriods(report,previous);
   if(!rows) return <EmptyState title="Comparison unavailable" text="Both periods must have records. Missing periods are not zero activity."/>;
-  return <div className="table-wrapper"><table className="data-table"><thead><tr>
+  return <><ComparisonBars rows={rows} labels={labels}/><div className="table-wrapper"><table className="data-table"><thead><tr>
     {['Metric','Current','Previous','Change','Change %'].map(label=><th scope="col" key={label}>{label}</th>)}
   </tr></thead><tbody>{rows.map(row=><tr key={row.key}><th scope="row">{labels[row.key]}</th><td>{number(row.value)}</td>
-    <td>{number(row.baseline)}</td><td>{signed(row.change)}</td><td>{percentLabel(row.percent)}</td></tr>)}</tbody></table></div>;
+    <td>{number(row.baseline)}</td><td>{signed(row.change)}</td><td>{percentLabel(row.percent)}</td></tr>)}</tbody></table></div></>;
 }
 
 export function HourlyReport({report}) {
@@ -79,6 +80,7 @@ export default function AnalyticsInsights({report}) {
       <p><strong>{number(report.summary.cancelled_bookings)}</strong> cancelled / {number(report.summary.total_bookings+report.summary.cancelled_bookings)} total bookings · {percentLabel(cancellationRate(report.summary))}</p>
       <p className="muted">By scheduled visit date, not cancellation date.</p>
     </section>
+    <ActivityHeatmap slots={report.slots}/>
     <HourlyReport report={report}/>
     <section className="card analytics-detail-panel"><h2 className="card__title">Observed forecast accuracy</h2>
       <p className="muted">Saved forecasts and recorded entries for {report.range.from} – {report.range.to}. Missing scans are not zero attendance.</p>
