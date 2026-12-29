@@ -488,6 +488,19 @@ Snapshot: 49 UI tests (7 new), 1 mocked backend contract, build passed,
 6 lint warnings/0 errors. Full regression, browser and latest CI pending.
 No automated operations, cloud changes or release-gate changes.
 
+Module 12 completion: PR #73 merged at `9fcf3edb`; code-head CI 52603495664 passed.
+User-confirmed Windows regression on `ad06e38`: 49 UI, 276 backend/50 suites, 31 ML,
+101 scripts, 12 migrations/replay, disposable backup/restore and restored replay,
+frontend build, 6 lint warnings/0 errors. Local report 40bf9fd6c5eb46adb982e1b033558cf6.
+Browser/mobile not confirmed.
+
+Module 13 (2026-12-30): [offline MLOps and model reliability](MODULE13_MODEL_INTELLIGENCE.md).
+Staff reliability coverage and matching booking counts; read-only scoped CSV/metadata
+audit, descriptive drift comparison, optional SHA-256 identifiers and dataset review floor.
+No model load, training, publication or live dataset audit executed. Snapshot: 52 UI tests
+(3 new), 8 Python audit tests, build passed, 6 lint warnings/0 errors. Full regression,
+browser and latest PR CI pending. Existing hosted release gates unchanged.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions
