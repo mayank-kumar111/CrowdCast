@@ -103,7 +103,7 @@ export const dashboardApi = {
 };
 
 export const analyticsApi = {
-  getSummary: (from, to) => api.get('/analytics/summary', { params: { from, to }, signal }),
+  getSummary: (from, to, signal) => api.get('/analytics/summary', { params: { from, to }, signal }),
 };
 
 export const notificationsApi = {

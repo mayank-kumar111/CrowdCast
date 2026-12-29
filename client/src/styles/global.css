@@ -1933,3 +1933,19 @@ html { scroll-padding-top: calc(var(--header-height) + 16px); }
   .dashboard-quick-actions > .btn { flex: 1 1 100%; }
   .forecast-controls .form-field, .forecast-controls > .btn { flex: 1 1 100%; }
 }
+
+/* Module 11.1 report overview — share the existing venue palette and chart primitives. */
+.analytics-overview { grid-template-columns: repeat(4,minmax(0,1fr)); margin: var(--space-4) 0 var(--space-6); }
+.analytics-overview dd { margin-left: 0; overflow-wrap: anywhere; }
+.analytics-report-heading { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); }
+.analytics-chart-panel { margin: var(--space-6) 0; min-width: 0; }
+.analytics-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); font-size: var(--text-sm); }
+.analytics-legend > span { display: flex; align-items: center; gap: 6px; }
+.analytics-key { display: inline-block; width: 12px; height: 12px; border-radius: 3px; }
+.analytics-key--booked { background: #126861; }
+.analytics-key--actual { background: #356EAD; }
+.analytics-chart-scroll { max-height: 520px; overflow: auto; margin: var(--space-4) 0; }
+.analytics-caveat { font-size: var(--text-sm); }
+.analytics-export-panel { margin-top: var(--space-6); }
+@media(max-width: 950px) { .analytics-overview { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(max-width: 540px) { .analytics-overview { grid-template-columns: minmax(0,1fr); } }

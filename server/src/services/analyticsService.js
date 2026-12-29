@@ -47,7 +47,7 @@ async function getAnalyticsSummary(fromDate, toDate, locationId = null) {
            GROUP BY date
          )
          SELECT
-           c.date,
+           to_char(c.date, 'YYYY-MM-DD') AS date,
            c.capacity,
            COALESCE(b.total_bookings, 0)::INTEGER AS total_bookings,
            COALESCE(b.cancelled_bookings, 0)::INTEGER AS cancelled_bookings,
@@ -82,7 +82,7 @@ async function getAnalyticsSummary(fromDate, toDate, locationId = null) {
          )
          SELECT
            s.id AS slot_id,
-           s.date,
+           to_char(s.date, 'YYYY-MM-DD') AS date,
            s.start_time,
            s.end_time,
            s.capacity,
