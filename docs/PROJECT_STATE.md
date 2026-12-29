@@ -474,6 +474,20 @@ details, and per-metric comparison bars. All derived from existing authorized da
 Snapshot: 42 UI tests (6 new), frontend build passed, 6 lint warnings/0 errors;
 full local regression, visual smoke and latest PR CI pending. Release gates unchanged.
 
+Module 11.3 completion: PR #72 merged at `89734b92`; code-head CI 52590941729 passed.
+User-confirmed Windows regression on `32f213c`: 42 UI, 275 backend/49 suites, 31 ML,
+101 scripts, 12 migrations/replay, disposable backup/restore and restored replay,
+frontend build and 6 lint warnings/0 errors. Local report 620d178e86b745749b5cbc7b94662852.
+Visual/browser verification not confirmed.
+
+Module 12 (2026-12-30): [operational alerts and recommendations](MODULE12_OPERATIONAL_ALERTS.md).
+Separate scan, booking and reviewed forecast threshold signals; advisory actions,
+alternative booking slots, coverage indicators, fail-closed summary validation and
+abortable scoped polling; calendar date projections on existing queries.
+Snapshot: 49 UI tests (7 new), 1 mocked backend contract, build passed,
+6 lint warnings/0 errors. Full regression, browser and latest CI pending.
+No automated operations, cloud changes or release-gate changes.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions

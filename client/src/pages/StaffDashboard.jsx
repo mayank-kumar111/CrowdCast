@@ -1,7 +1,10 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { UserButton, useAuth } from '@clerk/react';
 import { authApi, dashboardApi, predictionApi } from '../api';
+import OperationalAlerts from '../components/OperationalAlerts';
+import { normalizeStaffSummary, reviewedSlotForecast } from '../utils/operationalAlerts';
+import { upcomingSlot } from '../utils/forecastPlanning';
 import { verifiedStaffRole } from '../utils/staffNavigation';
 
 function getToday() {
@@ -33,6 +36,7 @@ function MetricCard({ label, value, helper }) {
 export function StaffShortcuts({ role }) {
   if (!['org:member', 'org:admin'].includes(role)) return null;
   return <nav className="dashboard-quick-actions" aria-label="Staff shortcuts">
+    <a className="btn btn--secondary" href="#operational-alerts">Operational alerts</a>
     <Link className="btn btn--primary" to="/staff/predictions">Crowd forecasting</Link>
     {role === 'org:admin' && <>
       <Link className="btn btn--secondary" to="/slots/manage">Slot management</Link>
@@ -52,12 +56,19 @@ export default function StaffDashboard() {
 function StaffDashboardContent({ userId, orgId, orgRole }) {
   const [authState, setAuthState] = useState(null);
   const [date, setDate] = useState(getToday);
-  const [dashboard, setDashboard] = useState(null);
-  const [predictions, setPredictions] = useState({});
-  const [authError, setAuthError] = useState('');
-  const [dashboardError, setDashboardError] = useState('');
-  const [loading, setLoading] = useState(true);
-  const [predictionLoading, setPredictionLoading] = useState(false);
+  const [summaryResult,setSummaryResult]=useState(null);
+  const [forecastResult,setForecastResult]=useState(null);
+  const [authError,setAuthError]=useState('');
+  const role=authError?null:verifiedStaffRole(authState,userId,orgId,orgRole);
+  const current=role&&summaryResult?.date===date?summaryResult:null;
+  const dashboard=current?.data??null;
+  const dashboardError=current?.error??'';
+  const loading=Boolean(role&&!current);
+  const forecastKey=dashboard?JSON.stringify([date,dashboard.slots
+    .filter(slot=>slot.status!=='closed'&&upcomingSlot(slot,date))
+    .map(({id,date,start_time,end_time,capacity,booked_visitors,status})=>({id,date,start_time,end_time,capacity,booked_visitors,status}))]):null;
+  const predictions=forecastKey&&forecastResult?.key===forecastKey?forecastResult.data:{};
+  const predictionLoading=Boolean(forecastKey&&(forecastResult?.key!==forecastKey||forecastResult.pending));
 
   useEffect(() => {
     let mounted = true;
@@ -74,77 +85,51 @@ function StaffDashboardContent({ userId, orgId, orgRole }) {
     };
   }, []);
 
-  useEffect(() => {
-    let mounted = true;
-    let intervalId;
-
-    const loadDashboard = async () => {
+  useEffect(()=>{
+    if(!role||!date)return;
+    const controller=new AbortController();
+    let timer;
+    async function load(){
       try {
-        if (mounted) {
-          setLoading(true);
-          setDashboardError('');
-        }
-
-        const response = await dashboardApi.getSummary(date);
-
-        if (mounted) {
-          setDashboard(response.data);
-        }
-      } catch (err) {
-        if (mounted) setDashboardError(err.message);
-      } finally {
-        if (mounted) setLoading(false);
+        const response=await dashboardApi.getSummary(date,controller.signal);
+        if(!controller.signal.aborted)setSummaryResult({date,data:normalizeStaffSummary(response.data,date)});
+      }catch(err){
+        if(!controller.signal.aborted){setSummaryResult({date,error:err.message||'Dashboard unavailable'});setForecastResult(null);}
+      }finally{
+        if(!controller.signal.aborted)timer=window.setTimeout(load,10000);
       }
-    };
-
-    loadDashboard();
-    intervalId = window.setInterval(loadDashboard, 10000);
-
-    return () => {
-      mounted = false;
-      window.clearInterval(intervalId);
-    };
-  }, [date]);
-
-  useEffect(() => {
-    let mounted = true;
-
-    if (!dashboard?.slots?.length) {
-      setPredictions({});
-      return undefined;
     }
+    load();
+    return ()=>{controller.abort();window.clearTimeout(timer);};
+  },[date,role]);
 
-    setPredictionLoading(true);
-
-    Promise.all(
-      dashboard.slots.map(async (slot) => {
+  useEffect(()=>{
+    if(!forecastKey)return;
+    const [forecastDate,candidates]=JSON.parse(forecastKey);
+    const controller=new AbortController();
+    let timer;
+    async function load(){
+      const now=Date.now();
+      const entries=await Promise.all(candidates.filter(slot=>upcomingSlot(slot,forecastDate,now)).map(async slot=>{
         try {
-          const response = await predictionApi.getSlotPrediction(slot.id);
-          return [slot.id, response.data];
-        } catch {
-          return [slot.id, null];
-        }
-      })
-    )
-      .then((entries) => {
-        if (!mounted) return;
-        setPredictions(Object.fromEntries(entries));
-      })
-      .finally(() => {
-        if (mounted) setPredictionLoading(false);
-      });
+          const res=await predictionApi.getSlotPrediction(slot.id,controller.signal);
+          return [slot.id,reviewedSlotForecast(res.data,slot,forecastDate,now)];
+        }catch{return [slot.id,null];}
+      }));
+      if(!controller.signal.aborted){
+        setForecastResult({key:forecastKey,data:Object.fromEntries(entries)});
+        timer=window.setTimeout(()=>{
+          setForecastResult({key:forecastKey,data:{},pending:true});
+          load();
+        },60000);
+      }
+    }
+    load();
+    return ()=>{controller.abort();window.clearTimeout(timer);};
+  },[forecastKey]);
 
-    return () => {
-      mounted = false;
-    };
-  }, [dashboard]);
-
-  const alertCount = dashboard?.alerts?.length ?? 0;
-
-  const upcomingSlots = useMemo(
-    () => dashboard?.slots ?? [],
-    [dashboard]
-  );
+  const upcomingSlots=dashboard?.slots??[];
+  const now=Date.now();
 
   return (
     <main className="page-main">
@@ -154,7 +139,7 @@ function StaffDashboardContent({ userId, orgId, orgRole }) {
             <div className="dashboard-eyebrow">Operations</div>
             <h1 className="page-title">Staff Dashboard</h1>
             <p className="dashboard-subtitle">
-              Live visitor operations, capacity monitoring, and AI demand planning.
+              Visitor operations, capacity monitoring, and AI demand planning.
             </p>
           </div>
           <UserButton />
@@ -168,7 +153,7 @@ function StaffDashboardContent({ userId, orgId, orgRole }) {
               className="form-input"
               type="date"
               value={date}
-              onChange={(event) => setDate(event.target.value)}
+              onChange={(event) => {const next=event.target.value||getToday();if(next!==date){setDate(next);setSummaryResult(null);setForecastResult(null);}}}
             />
           </div>
           <div className="dashboard-toolbar__account">
@@ -179,7 +164,8 @@ function StaffDashboardContent({ userId, orgId, orgRole }) {
           </div>
         </div>
 
-        <StaffShortcuts role={authError ? null : verifiedStaffRole(authState, userId, orgId, orgRole)} />
+        <StaffShortcuts role={role} />
+        {!role&&!authError&&<p role="status">{authState?'Verified venue staff access required.':'Checking staff access…'}</p>}
 
         {authError ? <div className="alert alert--error">{authError}</div> : null}
         {dashboardError ? <div className="alert alert--error">{dashboardError}</div> : null}
@@ -192,53 +178,21 @@ function StaffDashboardContent({ userId, orgId, orgRole }) {
         ) : dashboard ? (
           <>
             <section className="dashboard-metrics-grid">
-              <MetricCard label="Today's bookings" value={dashboard.metrics.total_bookings} helper="All bookings for the selected date" />
+              <MetricCard label="Bookings" value={dashboard.metrics.total_bookings} helper="All bookings for the selected date" />
               <MetricCard label="Booked visitors" value={dashboard.metrics.booked_visitors} helper="Non-cancelled visitor count" />
-              <MetricCard label="Current crowd" value={dashboard.metrics.current_crowd} helper="Visitors currently checked in" />
+              <MetricCard label="Checked-in visitors" value={dashboard.metrics.current_crowd} helper="Checked-in visitor counts for selected date" />
               <MetricCard label="Completed visitors" value={dashboard.metrics.completed_visitors} helper="Visitors in completed bookings" />
               <MetricCard label="Active bookings" value={dashboard.metrics.active_bookings} helper="Non-cancelled bookings" />
               <MetricCard label="Cancelled bookings" value={dashboard.metrics.cancelled_bookings} helper="Cancelled on selected date" />
             </section>
 
-            <section className="dashboard-section">
-              <div className="dashboard-section__header">
-                <div>
-                  <h2 className="dashboard-section__title">Crowd alerts</h2>
-                  <p className="dashboard-section__subtitle">
-                    {alertCount ? `${alertCount} slot(s) need attention` : 'No high-occupancy slots right now'}
-                  </p>
-                </div>
-              </div>
-
-              {dashboard.alerts.length ? (
-                <div className="dashboard-alert-list">
-                  {dashboard.alerts.map((alert) => (
-                    <div
-                      key={alert.slot_id}
-                      className={`dashboard-alert ${alert.crowd_level === 'Full' ? 'dashboard-alert--full' : 'dashboard-alert--warning'}`}
-                    >
-                      <div>
-                        <strong>{alert.message}</strong>
-                        <div className="dashboard-alert__meta">
-                          Occupancy: {alert.occupancy_percent}%
-                        </div>
-                      </div>
-                      <span className={levelClass(alert.crowd_level)}>{alert.crowd_level}</span>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="empty-state">
-                  <div className="empty-state__icon">✓</div>
-                  <div className="empty-state__text">All slots are below the 80% crowd threshold.</div>
-                </div>
-              )}
-            </section>
+            <OperationalAlerts summary={dashboard} predictions={predictions} pending={predictionLoading}
+              date={date} today={getToday()} now={now}/>
 
             <section className="dashboard-section">
               <div className="dashboard-section__header">
                 <div>
-                  <h2 className="dashboard-section__title">Today's slots</h2>
+                  <h2 className="dashboard-section__title">Selected date slots</h2>
                   <p className="dashboard-section__subtitle">
                     Booked occupancy, live crowd, and AI visitor-flow prediction.
                   </p>
@@ -248,7 +202,7 @@ function StaffDashboardContent({ userId, orgId, orgRole }) {
               {upcomingSlots.length ? (
                 <div className="dashboard-slot-grid">
                   {upcomingSlots.map((slot) => {
-                    const prediction = predictions[slot.id];
+                    const prediction = reviewedSlotForecast(predictions[slot.id],slot,date,now);
                     return (
                       <article className="dashboard-slot-card" key={slot.id}>
                         <div className="dashboard-slot-card__header">
@@ -267,23 +221,23 @@ function StaffDashboardContent({ userId, orgId, orgRole }) {
                           <div>
                             <span>Booked</span>
                             <strong>{slot.booked_visitors}</strong>
-                            <small>{slot.booked_occupancy_percent}%</small>
+                            <small>{slot.booked_occupancy_percent.toFixed(1)}%</small>
                           </div>
                           <div>
                             <span>Live</span>
                             <strong>{slot.live_visitors}</strong>
-                            <small>{slot.live_occupancy_percent}%</small>
+                            <small>{slot.live_occupancy_percent.toFixed(1)}%</small>
                           </div>
                           <div className="dashboard-slot-stats__prediction">
                             <span>AI prediction</span>
                             <strong>{prediction ? prediction.predicted_visitors : '—'}</strong>
                             <small>
-                              {prediction ? 'Predicted visitors' : predictionLoading ? 'Loading' : 'Unavailable'}
+                              {prediction ? 'Reviewed predicted visitors' : predictionLoading ? 'Loading' : 'Unavailable'}
                             </small>
                             <em>
                               {prediction
                                 ? `${prediction.predicted_occupancy_percent}% predicted occupancy`
-                                : 'AI forecast'}
+                                : 'No reviewed forecast for this slot'}
                             </em>
                           </div>
                         </div>
@@ -294,7 +248,7 @@ function StaffDashboardContent({ userId, orgId, orgRole }) {
 
                         <div className="dashboard-slot-footer">
                           <span>Status: {slot.status.replace('_', ' ')}</span>
-                          <span>{slot.booked_occupancy_percent >= 80 ? 'Booking pressure high' : 'Capacity available'}</span>
+                          <span>{slot.booked_occupancy_percent >= 80 ? 'Booking pressure high' : 'Below booking threshold'}</span>
                         </div>
                       </article>
                     );
