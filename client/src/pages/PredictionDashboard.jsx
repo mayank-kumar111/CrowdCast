@@ -1,11 +1,13 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '@clerk/react';
 import { predictionApi, slotsApi } from '../api';
+import ModelReliability from '../components/ModelReliability';
+import { matchingForecast } from '../utils/modelReliability';
 import Alert from '../components/ui/Alert';
 import { EmptyState, ErrorState, LoadingState } from '../components/ui/States';
 import { formatSlotTime, todayString } from '../utils/formatters';
 import { publishedSlots } from '../utils/venueDiscovery';
-import { accuracyEvidence, reviewedPeaks, slotEstimate, upcomingSlot, validAccuracyRange } from '../utils/forecastPlanning';
+import { accuracyEvidence, reviewedPeaks, upcomingSlot, validAccuracyRange } from '../utils/forecastPlanning';
 
 export function PeakEvidence({ response, slots, date, now }) {
   const peaks = reviewedPeaks(response, slots, date, now);
@@ -131,7 +133,7 @@ function PlanningDashboard() {
         const predictions = await Promise.all(slots.map(async slot => {
           try {
             const res = await predictionApi.getSlotPrediction(slot.id,controller.signal);
-            const data = slotEstimate(res.data,slot,date);
+            const data = matchingForecast(res.data,slot,date);
             return [slot.id,data ? {data} : {error:'Forecast response did not match the selected slot.'}];
           } catch (err) { return [slot.id,{error:err.message}]; }
         }));
@@ -158,6 +160,7 @@ function PlanningDashboard() {
     {current && !current.error && <>
       {current.peak.error ? <Alert type="warning" title="Peak forecast service unavailable">{current.peak.error}</Alert> :
         <PeakEvidence response={current.peak.data} slots={current.slots} date={date} now={current.now} />}
+      <ModelReliability slots={current.slots} predictions={current.predictions} date={date} now={current.now}/>
       <h2 className="section-title">Upcoming slot estimates</h2>
       {current.slots.length ? <div className="forecast-card-grid">
         {current.slots.map(slot => <ForecastSlot key={key+slot.id} slot={slot} prediction={current.predictions[slot.id]} date={date} />)}
