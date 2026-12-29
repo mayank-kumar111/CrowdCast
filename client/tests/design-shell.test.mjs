@@ -51,7 +51,7 @@ test('shell uses VenueDrishti branding while retaining Science Express venue ide
   const header = render(Header);
   const footer = render(Footer);
   assert.match(header, /aria-label="VenueDrishti home"/);
-  assert.match(header, /src="\/favicon\.svg"/);
+  assert.match(header, /src="\/logo1\.png"/);
   assert.match(header, /Science Express/);
   assert.match(footer, /VenueDrishti/);
   assert.match(footer, /Science Express/);
