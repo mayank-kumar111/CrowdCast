@@ -40,7 +40,7 @@ export default function Header() {
     <header className="site-header" onKeyDown={onEscape}>
       <div className="container site-header__inner">
         <Link to="/" onClick={closeMenus} className="site-header__brand" aria-label="VenueDrishti home">
-          <img className="site-header__logo-mark" src="/favicon.svg" alt="" width="42" height="42" />
+          <img className="site-header__logo-mark" src="/logo1.png" alt="" width="42" height="42" />
           <span>
             <span className="site-header__name">VenueDrishti</span>
             <span className="site-header__tagline">Science Express</span>
