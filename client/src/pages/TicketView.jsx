@@ -130,9 +130,9 @@ export default function TicketView() {
                   <div className="ticket__qr">
                     <QRCodeSVG
                       value={ticketUrl}
-                      size={120}
+                      size={160}
                       level="M"
-                      marginSize={1}
+                      marginSize={4}
                       aria-label={`QR code for ticket ${ticket.confirmation_code}`}
                     />
                     <p className="ticket__qr-label">Scan at entry</p>
@@ -154,7 +154,7 @@ export default function TicketView() {
             </div>
 
             {/* ── Actions below ticket ─── */}
-            <div style={{ display: 'flex', gap: 'var(--space-3)', marginTop: 'var(--space-6)', flexWrap: 'wrap' }}>
+            <div className="ticket-actions">
               <Button variant="primary" onClick={() => window.print()}>
                 Print Ticket
               </Button>

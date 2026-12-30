@@ -2,6 +2,8 @@ import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ClerkProvider } from '@clerk/react'
 import './styles/global.css'
+import './styles/mobile-pwa.css'
+import { registerOfflineWorker } from './utils/pwa.js'
 import App from './App.jsx'
 import ClerkApiBridge from './components/auth/ClerkApiBridge.jsx'
 
@@ -18,6 +20,8 @@ const app = clerkPublishableKey ? (
     </ClerkApiBridge>
   </ClerkProvider>
 ) : <App />
+
+void registerOfflineWorker({ production: import.meta.env.PROD })
 
 createRoot(document.getElementById('root')).render(
   <StrictMode>{app}</StrictMode>,
