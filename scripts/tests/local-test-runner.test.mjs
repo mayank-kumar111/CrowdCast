@@ -60,6 +60,7 @@ test('summaries extract counts without copying raw diagnostic logs', () => {
   assert.equal(summarizeStep('ML tests','Ran 18 tests in 1.0s\n\nOK\n'), 'Ran 18 tests in 1.0s; OK');
   assert.equal(summarizeStep('Frontend lint', 'Found 13 warnings and 0 errors.'), '13 warnings and 0 errors');
   assert.equal(summarizeStep('Script tests', 'ℹ tests 15\nℹ pass 15'), '15 total / 15 passed');
+  assert.equal(summarizeStep('Frontend UI tests', 'noise\nℹ tests 60\nℹ pass 60'), '60 total / 60 passed');
   assert.equal(summarizeStep('Migration replay','[Migrate] Database is already up to date.'),'Database is already up to date.');
 });
 
