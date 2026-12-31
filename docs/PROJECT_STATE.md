@@ -539,6 +539,18 @@ no upstream ML failure payload parsing, dependency audit instructions.
 external registry advisory assessment pending. Existing authorization and hosted
 release gates unchanged.
 
+Module 15.1 completion: PR #77 merged at `c296fc92`; code-head CI
+52932353677 passed. Full Windows regression for this module not confirmed.
+
+Module 15.2 (2026-12-31): [dependency vulnerability assessment](MODULE15_2_DEPENDENCY_ASSESSMENT.md).
+Verified exact main lock snapshots (456 server and 112 client package entries,
+seven direct Python pins). Both npm advisory requests failed with DNS resolution
+errors; pip-audit unavailable in executor. No clean audit or vulnerability count
+claimed; no dependency upgrades attempted. Offline report review (five targeted
+tests passed) distinguishes findings, incomplete reports and no reported findings.
+Actual full/runtime npm and Python scans, advisory triage, any necessary fixes,
+full regression and latest PR CI pending. Hosted release gates unchanged.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions
