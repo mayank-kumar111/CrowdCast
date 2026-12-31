@@ -526,6 +526,19 @@ added to full regression, artifact guards and readiness checklist. Snapshot:
 build passed; 6 lint warnings/0 errors. Full local regression and latest PR CI
 pending. No live dependency audit, hosted monitoring or release authorization.
 
+Module 15 completion: PR #76 merged at `dd690056`; code-head CI 52792867684 passed.
+User-confirmed Windows regression on `82b228e`: 276 backend/50 suites, 39 ML,
+60 UI, 107 scripts, 12 migrations/replay, disposable backup/restore and restored
+replay, frontend build and all four bundle budgets, 6 lint warnings/0 errors.
+Local report e812455af4f74b6690112e48ae471cf7.
+
+Module 15.1 (2026-12-31): [API hardening and dependency audit preparation](MODULE15_1_SECURITY_AUDIT.md).
+No-store and request IDs before JSON parser, safe error responses/log metadata,
+no upstream ML failure payload parsing, dependency audit instructions.
+27 targeted Jest tests/4 suites passed (13 new); full regression, actual PR CI and
+external registry advisory assessment pending. Existing authorization and hosted
+release gates unchanged.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions

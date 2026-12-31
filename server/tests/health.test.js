@@ -25,6 +25,9 @@ describe('API health and readiness checks', () => {
     const res = await request(app).get('/api/health');
 
     expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['x-request-id']).toBeDefined();
+    expect(res.headers.etag).toBeUndefined();
     expect(res.body.success).toBe(true);
     expect(res.body.message).toBe('Science Express API is running.');
     expect(res.body.timestamp).toBeDefined();
@@ -39,6 +42,9 @@ describe('API health and readiness checks', () => {
     const res = await request(app).get('/api/ready');
 
     expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('no-store');
+    expect(res.headers['x-request-id']).toBeDefined();
+    expect(res.headers.etag).toBeUndefined();
     expect(res.body).toMatchObject({
       success: true,
       status: 'ready',
@@ -61,6 +67,7 @@ describe('API health and readiness checks', () => {
     const res = await request(app).get('/api/ready');
 
     expect(res.status).toBe(503);
+    expect(res.headers['cache-control']).toBe('no-store');
     expect(res.body).toMatchObject({
       success: false,
       status: 'not_ready',

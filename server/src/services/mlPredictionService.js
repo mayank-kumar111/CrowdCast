@@ -36,7 +36,7 @@ function createRetryableUnavailableError(message, retryAfterSeconds = DEFAULT_RE
   return error;
 }
 
-function createPredictionHttpError(response, payload) {
+function createPredictionHttpError(response) {
   if (response.status === 429) {
     const error = new Error(
       'The ML prediction service may be waking from idle or temporarily rate-limited. Please retry in about 1 minute.'
@@ -46,8 +46,7 @@ function createPredictionHttpError(response, payload) {
     return error;
   }
 
-  const detail = payload.detail || payload.message || `ML API returned HTTP ${response.status}.`;
-  const error = new Error(`ML prediction failed: ${detail}`);
+  const error = new Error('ML prediction service is temporarily unavailable.');
   error.statusCode = response.status >= 500 ? 503 : 502;
   return error;
 }
@@ -75,12 +74,11 @@ async function requestPrediction(features) {
       signal: controller.signal,
     });
 
-    const payload = await response.json().catch(() => ({}));
-
     if (!response.ok) {
-      throw createPredictionHttpError(response, payload);
+      throw createPredictionHttpError(response);
     }
 
+    const payload = await response.json().catch(() => ({}));
     return assertResponseLocation(payload, features.location_id);
   } catch (error) {
     if (error.name === 'AbortError') {
@@ -121,8 +119,6 @@ async function requestPeakPeriods({ date, limit = 5, locationId = null } = {}) {
       },
       signal: controller.signal,
     });
-    const payload = await response.json().catch(() => ({}));
-
     if (!response.ok) {
       if (response.status === 429) {
         const error = new Error(
@@ -137,6 +133,7 @@ async function requestPeakPeriods({ date, limit = 5, locationId = null } = {}) {
       error.statusCode = response.status >= 500 ? 503 : 502;
       throw error;
     }
+    const payload = await response.json().catch(() => ({}));
     return assertResponseLocation(payload, locationId);
   } catch (error) {
     if (error.name === 'AbortError') {

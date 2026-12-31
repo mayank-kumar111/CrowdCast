@@ -75,7 +75,7 @@ describe('structured HTTP error logging', () => {
     expect(response.headers['retry-after']).toBe('60');
     expect(response.body).toMatchObject({
       success: false,
-      message: 'Prediction service is waking. Please retry.',
+      message: 'A required service is temporarily unavailable. Please try again later.',
     });
   });
 

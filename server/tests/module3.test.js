@@ -69,7 +69,7 @@ describe('Visitor Flow Prediction API', () => {
 
     expect(res.status).toBe(503);
     expect(res.body.success).toBe(false);
-    expect(res.body.message).toMatch(/prediction service is currently unavailable/i);
+    expect(res.body.message).toMatch(/required service is temporarily unavailable/i);
   });
 
   test('returns 503 when the ML prediction service times out', async () => {
@@ -81,7 +81,7 @@ describe('Visitor Flow Prediction API', () => {
 
     expect(res.status).toBe(503);
     expect(res.body.success).toBe(false);
-    expect(res.body.message).toMatch(/timed out/i);
+    expect(res.body.message).toMatch(/required service is temporarily unavailable/i);
   });
 
   test('rejects an invalid slot id before calling the service', async () => {

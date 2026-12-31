@@ -6,6 +6,7 @@ const express = require('express');
 const cors = require('cors');
 const helmet = require('helmet');
 const { requestLogger } = require('./src/middleware/requestLogger');
+const { httpResponsePolicy, notFound } = require('./src/middleware/httpResponsePolicy');
 const logger = require('./src/utils/logger');
 const { clerkMiddleware } = require('@clerk/express');
 const { arcjetRateLimit } = require('./src/middleware/arcjet');
@@ -37,14 +38,17 @@ const clerkAuthMiddleware = process.env.NODE_ENV === 'test'
   ? (req, res, next) => next()
   : cloudEnabled() ? clerkMiddleware({ authorizedParties: [process.env.CLIENT_URL] }) : clerkMiddleware();
 
+app.disable('etag');
+app.use(requestLogger);
+app.use(httpResponsePolicy);
 app.use(helmet());
 app.use(cors({
   origin: process.env.CLIENT_URL || 'http://localhost:5173',
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization', 'X-Booking-Management-Token'],
+  exposedHeaders: ['X-Request-Id', 'Retry-After'],
 }));
 app.use(express.json());
-app.use(requestLogger);
 
 // Liveness check: confirms that the API process can respond.
 // Keep health checks ahead of authentication and rate limiting so load balancers
@@ -71,10 +75,10 @@ app.get('/api/ready', async (req, res) => {
       },
       timestamp: new Date().toISOString(),
     });
-  } catch (error) {
+  } catch {
     logger.error('api.readiness.database_unavailable', {
       requestId: req.requestId || null,
-      message: cloudEnabled() ? 'Hosted staging database unavailable.' : error.message,
+      message: 'Database unavailable.',
     });
 
     return res.status(503).json({
@@ -106,9 +110,7 @@ app.use('/api/tickets', ticketsRouter);
 app.use('/api/visit-events', visitEventsRouter);
 app.use('/api/predictions', predictionsRouter);
 
-app.use((req, res) => {
-  res.status(404).json({ success: false, message: `Route ${req.method} ${req.path} not found.` });
-});
+app.use(notFound);
 
 app.use(errorHandler);
 
