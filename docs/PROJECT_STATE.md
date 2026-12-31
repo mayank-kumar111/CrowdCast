@@ -563,6 +563,20 @@ clean installs, full regression and updated PR CI remain pending.
 See [remediation instructions](MODULE15_2_DEPENDENCY_ASSESSMENT.md).
 No hosted release authorization.
 
+Module 15.2 completion evidence (2026-12-31): dependency commit `cad0298`
+on PR #78; code-head CI 53012510884 passed. Axios 1.22.0, Jest 30.2.0,
+scoped Jest glob 15.0.14/minimatch 11.0.31, python-dotenv 1.2.2.
+User Windows post-remediation full npm client and server all/runtime audits
+reported zero findings; strict Python requirements audit found none and
+pip check passed. Clean npm installs and full disposable local regression:
+289 backend/51 suites, 39 ML, 60 UI, 114 scripts (502 tests total),
+12 migrations/replay, backup/restore/restored replay, frontend build and
+bundle budgets, 6 lint warnings/0 errors. Report 7efe9e553fe44bbcb5f84c597dbb3dfd.
+Deprecated dev-only glob 7 and inflight remain; monitor upstream and remove
+override when compatible patched Jest chain exists. Final separate client
+runtime JSON scan and deployed ML inventory audit not supplied; no hosted
+release approval. PR open; docs-head CI pending.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions

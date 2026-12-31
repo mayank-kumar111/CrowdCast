@@ -151,3 +151,40 @@ fresh audit commands above (including Python resolution), record results,
 and review residual findings. Then perform trusted clean installs and the
 full disposable regression (including backup/restore rehearsal). Do not
 merge, release or claim vulnerability clearance until evidence is reviewed.
+
+## Verified remediation and regression evidence
+
+Dependency code head `cad029848e1c62b6893c4e6cc3efafde011d10be`, PR #78.
+GitHub Actions [53012510884](https://github.com/mayank-kumar111/CrowdCast/actions/runs/53012510884)
+completed successfully. Windows results below are user-reported, not
+independently executed by the executor.
+
+- Client lock: Axios 1.22.0, old proxy-from-env entry removed. Full
+  post-upgrade npm audit reported zero findings; a separate final client
+  runtime-only report was not supplied.
+- Server lock: Jest 30.2.0, with override scoped to Jest and glob 10.5.0,
+  resolving glob 15.0.14 and minimatch 11.0.31, development only.
+  Both all and runtime npm audits reported zero findings. Committed lock
+  comparison found 147 changed development entries and no changed
+  server production/shared entries. All resolved lock entries use the
+  public npm registry and carry integrity fields; this is structural
+  verification, not independent registry attestation.
+- Python: python-dotenv 1.2.2 installed, pip check passed, strict
+  requirements audit reported no known vulnerabilities. No deployed
+  runtime inventory audit.
+- Clean npm installs succeeded. Legacy glob 7.2.3 and inflight 1.0.6
+  deprecation warnings remain in development tooling. Monitor advisories
+  and remove the narrowly scoped override when upstream Jest offers a
+  compatible patched dependency chain. This major-version override passed
+  the Windows regression and code-head CI; other environments are not proven.
+- Full Windows regression: 289 backend tests/51 suites, 39 ML tests,
+  60 frontend UI tests, 114 script tests (502 total, including seven
+  audit-validator tests), 12 migrations/replay, disposable backup/restore
+  and restored replay, frontend build and bundle budgets; six lint
+  warnings, zero errors. Local report 7efe9e553fe44bbcb5f84c597dbb3dfd.
+
+Final evidence is terminal output, not a retained five-report JSON packet.
+No raw reports or credentials committed. Zero reported findings does not
+guarantee absolute security. Hosted release, production RLS and tenant
+activation remain blocked by existing gates. PR #78 needs owner merge
+approval and docs-head CI.
