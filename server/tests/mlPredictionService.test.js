@@ -83,6 +83,16 @@ describe('ML prediction service client', () => {
     });
   });
 
+  test.each([[400, 502], [500, 503]])('does not parse or disclose upstream error payload (%i)', async (upstreamStatus, expectedStatus) => {
+    const json = jest.fn().mockResolvedValue({ detail: 'fixture-private-provider-payload' });
+    global.fetch.mockResolvedValueOnce({ ok: false, status: upstreamStatus, json });
+    await expect(requestPrediction({ capacity: 100 })).rejects.toMatchObject({
+      statusCode: expectedStatus,
+      message: 'ML prediction service is temporarily unavailable.',
+    });
+    expect(json).not.toHaveBeenCalled();
+  });
+
   test('uses a safe retry delay when the ML service rate limit has no Retry-After header', async () => {
     global.fetch.mockResolvedValueOnce({
       ok: false,

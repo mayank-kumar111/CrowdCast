@@ -3,66 +3,65 @@
 const logger = require('../utils/logger');
 const { getRouteLabel } = require('./requestLogger');
 
-/**
- * Central error-handling middleware.
- * Technical details are logged as structured JSON and are never returned for
- * internal errors in production.
- */
-function errorHandler(err, req, res, next) { // eslint-disable-line no-unused-vars
-  const isDev = process.env.NODE_ENV === 'development';
-  const status = err.statusCode || err.status || 500;
+const BODY_ERRORS = new Map([
+  ['entity.parse.failed', 'Invalid JSON request body.'],
+  ['entity.too.large', 'Request body is too large.'],
+  ['request.aborted', 'Request was interrupted.'],
+  ['request.size.invalid', 'Invalid request body length.'],
+  ['encoding.unsupported', 'Unsupported request encoding.'],
+  ['charset.unsupported', 'Unsupported request charset.'],
+]);
 
+function safeMetadata(value, fallback) {
+  return typeof value === 'string' && /^[A-Za-z0-9_.-]{1,48}$/.test(value) ? value : fallback;
+}
+
+function errorHandler(err, req, res, next) {
+  if (res.headersSent) return next(err);
+  const candidate = err.statusCode ?? err.status;
+  const status = Number.isInteger(candidate) && candidate >= 400 && candidate <= 599 ? candidate : 500;
+  const parserMessage = BODY_ERRORS.get(err.type);
   const logFields = {
     requestId: req.requestId || null,
     method: req.method,
     route: getRouteLabel(req),
     statusCode: status,
-    errorName: err.name || 'Error',
-    errorCode: err.code || null,
-    message: err.message || 'Unknown error',
-    ...(isDev && { stack: err.stack }),
+    errorName: safeMetadata(err.name, 'Error'),
+    errorCode: safeMetadata(err.code, null),
+    // Error messages, stacks, parser bodies and upstream payloads can contain
+    // arbitrary visitor data or credentials. Never log them here.
   };
 
-  // Expected client errors are warnings; server failures are errors.
-  if (status >= 500) {
-    logger.error('http.request_error', logFields);
-  } else if (status >= 400) {
-    logger.warn('http.request_error', logFields);
-  } else {
-    logger.info('http.request_error', logFields);
-  }
+  if (status >= 500) logger.error('http.request_error', logFields);
+  else logger.warn('http.request_error', logFields);
 
-  // Temporary upstream failures can tell clients when to retry.
   if (Number.isFinite(err.retryAfterSeconds) && err.retryAfterSeconds > 0) {
-    res.set('Retry-After', String(Math.ceil(err.retryAfterSeconds)));
+    res.set('Retry-After', String(Math.min(300, Math.ceil(err.retryAfterSeconds))));
   }
 
-  // User-friendly messages for known database errors.
-  let userMessage = err.message;
-
-  if (err.code === '23505') {
-    // PostgreSQL unique constraint violation.
-    if (err.constraint?.includes('slots')) {
-      userMessage = 'A slot with this date and start time already exists.';
-    } else {
-      userMessage = 'A duplicate entry was detected. Please check your input.';
-    }
+  let message;
+  if (parserMessage) message = parserMessage;
+  else if (err.code === '23505') {
+    message = typeof err.constraint === 'string' && err.constraint.includes('slots')
+      ? 'A slot with this date and start time already exists.'
+      : 'A duplicate entry was detected. Please check your input.';
   } else if (err.code === '23503') {
-    // Foreign key violation.
-    userMessage = 'Referenced record does not exist. Please check your input.';
+    message = 'Referenced record does not exist. Please check your input.';
   } else if (err.code === '23514') {
-    // Check constraint violation.
-    userMessage = 'One or more values are outside the allowed range.';
-  } else if (status === 500 && !isDev) {
-    // Generic server error — never expose internals in production.
-    userMessage = 'An unexpected error occurred. Please try again later.';
+    message = 'One or more values are outside the allowed range.';
+  } else if (status === 502 || status === 503 || status === 504) {
+    message = 'A required service is temporarily unavailable. Please try again later.';
+  } else if (status >= 500) {
+    message = 'An unexpected error occurred. Please try again later.';
+  } else {
+    // Existing application-controlled 4xx messages remain usable for validation.
+    message = typeof err.message === 'string' && err.message ? err.message : 'Request could not be completed.';
   }
 
   res.status(status).json({
     success: false,
-    message: userMessage,
+    message,
     ...(req.requestId && { requestId: req.requestId }),
-    ...(isDev && status !== 500 && { stack: err.stack }),
   });
 }
 
