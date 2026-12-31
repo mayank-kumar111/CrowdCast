@@ -514,6 +514,18 @@ ticket layout. Snapshot: 60 UI tests (8 new), frontend build passed, 6 existing
 lint warnings/0 errors. Browser launch unavailable in executor; full regression,
 real device install/camera and PR CI pending. Hosted release gates unchanged.
 
+Module 14 completion: PR #75 merged at `e53480ce`; code-head CI 52607693411 passed.
+Windows logs confirmed 60 UI tests and build on the working branch; user subsequently
+confirmed all remaining checks passed. Exact full-regression counts/report ID and
+device/browser details were not supplied for Module 14.
+
+Module 15 (2026-12-30): [production readiness and optimization](MODULE15_PRODUCTION_READINESS.md).
+Frontend bundle budgets enforced in local runner and CI, local UI test coverage
+added to full regression, artifact guards and readiness checklist. Snapshot:
+60 UI tests, 12 targeted script tests, frontend-only isolated runner, budget and
+build passed; 6 lint warnings/0 errors. Full local regression and latest PR CI
+pending. No live dependency audit, hosted monitoring or release authorization.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions

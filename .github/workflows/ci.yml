@@ -112,6 +112,9 @@ jobs:
       - name: Build frontend
         run: npm run build
 
+      - name: Check frontend bundle budget
+        run: node ../scripts/check-frontend-build.mjs
+
   ml:
     name: ML bootstrap tests
     # Python 3.13.5 is not available on the current ubuntu-latest image;

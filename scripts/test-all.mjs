@@ -77,7 +77,7 @@ export function summarizeStep(name, output) {
     const plain = output.replace(/\x1b\[[0-9;]*m/g, '');
     return plain.match(/Found (\d+ warnings? and \d+ errors?)\./)?.[1] || 'See lint log';
   }
-  if (name === 'Script tests') return [output.match(/ℹ tests (\d+)/)?.[1], output.match(/ℹ pass (\d+)/)?.[1]].filter(Boolean).join(' total / ') + ' passed';
+  if (name === 'Script tests' || name === 'Frontend UI tests') return [output.match(/ℹ tests (\d+)/)?.[1], output.match(/ℹ pass (\d+)/)?.[1]].filter(Boolean).join(' total / ') + ' passed';
   return '';
 }
 
@@ -223,7 +223,10 @@ export async function runChecks(suites = ['backend', 'ml', 'frontend', 'scripts'
     if (suites.includes('ml')) run('ML tests', '.', process.env.CROWDCAST_TEST_PYTHON || (windows ? 'python' : 'python3'), ['-m','unittest','discover','-s','ml/tests','-p','test_*.py','-v'], dbUrls.ml);
     if (suites.includes('frontend')) {
       run('Frontend lint', 'client', 'npm', ['run','lint'], dbUrls.backend);
-      run('Frontend build', 'client', 'npm', ['run','build'], dbUrls.backend);
+      run('Frontend UI tests', 'client', 'npm', ['run','test:ui'], dbUrls.backend);
+      if (run('Frontend build', 'client', 'npm', ['run','build'], dbUrls.backend)) {
+        run('Frontend bundle budget', '.', process.execPath, ['scripts/check-frontend-build.mjs'], unavailableDb);
+      } else rows.push({name:'Frontend bundle budget',status:'SKIP',detail:'Frontend build failed'});
     }
     if (suites.includes('scripts')) {
       const tests = readdirSync(path.join(work, 'scripts', 'tests')).filter(name => name.endsWith('.test.mjs')).sort();
