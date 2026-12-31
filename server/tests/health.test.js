@@ -39,6 +39,7 @@ describe('API health and readiness checks', () => {
       rows: [{ '?column?': 1 }],
     });
 
+    const logSpy = jest.spyOn(console, 'log').mockImplementation(() => {});
     const res = await request(app).get('/api/ready');
 
     expect(res.status).toBe(200);
@@ -54,6 +55,10 @@ describe('API health and readiness checks', () => {
     });
     expect(res.body.timestamp).toBeDefined();
     expect(pool.query).toHaveBeenCalledWith('SELECT 1');
+    const observation = logSpy.mock.calls.map(([line]) => JSON.parse(line))
+      .find(entry => entry.event === 'api.readiness.database_ok');
+    expect(observation).toMatchObject({ requestId: res.headers['x-request-id'], durationMs: expect.any(Number) });
+    expect(observation.durationMs).toBeGreaterThanOrEqual(0);
   });
 
   test('readiness endpoint returns 503 when PostgreSQL is unavailable', async () => {
@@ -76,6 +81,9 @@ describe('API health and readiness checks', () => {
       },
     });
     expect(JSON.stringify(res.body)).not.toContain(error.message);
-    expect(logSpy).toHaveBeenCalled();
+    const observation = logSpy.mock.calls.map(([line]) => JSON.parse(line))
+      .find(entry => entry.event === 'api.readiness.database_unavailable');
+    expect(observation).toMatchObject({ requestId: res.headers['x-request-id'], durationMs: expect.any(Number) });
+    expect(JSON.stringify(observation)).not.toContain(error.message);
   });
 });

@@ -575,7 +575,15 @@ bundle budgets, 6 lint warnings/0 errors. Report 7efe9e553fe44bbcb5f84c597dbb3df
 Deprecated dev-only glob 7 and inflight remain; monitor upstream and remove
 override when compatible patched Jest chain exists. Final separate client
 runtime JSON scan and deployed ML inventory audit not supplied; no hosted
-release approval. PR open; docs-head CI pending.
+release approval. PR #78 merged at `ac5f6bee`; docs-head CI 53012911265 passed.
+
+Module 15.3 (2026-12-31): [monitoring and observability](MODULE15_3_MONITORING_OBSERVABILITY.md).
+Structured HTTP abort, database readiness duration and ML client outcome
+signals; bounded offline aggregate log reviewer with explicit incomplete
+evidence, operational triage and existing worker event support.
+Seven targeted Node tests passed; readiness assertions added for CI.
+Full Windows regression and PR CI pending. No hosted monitoring, service
+configuration, tenant activation or release authorization.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
