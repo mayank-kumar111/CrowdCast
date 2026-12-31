@@ -551,6 +551,18 @@ tests passed) distinguishes findings, incomplete reports and no reported finding
 Actual full/runtime npm and Python scans, advisory triage, any necessary fixes,
 full regression and latest PR CI pending. Hosted release gates unchanged.
 
+Module 15.2.1 (2026-12-31): user Windows reports on ab5e08e confirmed
+18 moderate server development affected-package entries, zero server runtime,
+one overlapping high client all/runtime entry (Axios), and two Python records
+for one distinct python-dotenv advisory. PR #78 original CI 52933730409 passed.
+Python pin updated to 1.2.2; report validator deduplicates matching fix/alias
+evidence only. Seven targeted tests and isolated dotenv parsing smoke passed.
+Axios 1.22.0 and npm-suggested Jest 30.2.0 are candidates; executor registry
+resolution failed (DNS), so npm lock generation on Windows, fresh scans,
+clean installs, full regression and updated PR CI remain pending.
+See [remediation instructions](MODULE15_2_DEPENDENCY_ASSESSMENT.md).
+No hosted release authorization.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions

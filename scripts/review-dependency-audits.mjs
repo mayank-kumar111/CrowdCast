@@ -37,11 +37,19 @@ export function reviewPython(report) {
     const name = dep.name.toLowerCase().replace(/[-_.]+/g, '-');
     if (seen.has(name)) return incomplete();
     seen.add(name);
-    const ids = new Set();
+    const ids = new Map();
     for (const vuln of dep.vulns) {
-      if (!object(vuln) || !nonempty(vuln.id) || ids.has(vuln.id) ||
-          !Array.isArray(vuln.fix_versions) || !vuln.fix_versions.every(nonempty)) return incomplete();
-      ids.add(vuln.id);
+      if (!object(vuln) || !nonempty(vuln.id) ||
+          !Array.isArray(vuln.fix_versions) || !vuln.fix_versions.every(nonempty) ||
+          ('aliases' in vuln && (!Array.isArray(vuln.aliases) || !vuln.aliases.every(nonempty)))) return incomplete();
+      // Feeds can repeat one advisory with different descriptions. Count it once
+      // only when remediation and alias evidence agrees; conflicts stay incomplete.
+      const identity = JSON.stringify([
+        [...new Set(vuln.fix_versions)].sort(),
+        [...new Set(vuln.aliases ?? [])].sort()
+      ]);
+      if (ids.has(vuln.id) && ids.get(vuln.id) !== identity) return incomplete();
+      ids.set(vuln.id, identity);
     }
     total += ids.size;
     if (ids.size) affected++;

@@ -59,3 +59,19 @@ test('CLI aggregates statuses, handles BOM and never prints raw errors or eviden
     assert.equal(run(paths,()=>{}),2);
   } finally { rmSync(dir,{recursive:true,force:true}); }
 });
+
+test('repeated advisory ID with identical fix and alias evidence counts once', () => {
+  const data = python();
+  const advisory = {id:'PYSEC-fixture',fix_versions:['1.2.2'],aliases:['CVE-fixture','GHSA-fixture']};
+  data.dependencies[0].vulns.push({...advisory,description:'first'},
+    {...advisory,aliases:[...advisory.aliases].reverse(),description:'second'});
+  assert.deepEqual(reviewPython(data), {status:'FINDINGS',total:1,affected:1,packages:1});
+});
+test('repeated advisory ID with conflicting fixes or aliases remains incomplete', () => {
+  const advisory = {id:'PYSEC-fixture',fix_versions:['1.2.2'],aliases:['CVE-fixture']};
+  for (const change of [{fix_versions:['1.2.3']},{aliases:['CVE-other']},{aliases:'invalid'}]) {
+    const data = python();
+    data.dependencies[0].vulns.push(advisory,{...advisory,...change});
+    assert.equal(reviewPython(data).status,'INCOMPLETE');
+  }
+});

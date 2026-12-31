@@ -98,3 +98,56 @@ sanitized package/advisory IDs, affected and fixed versions for triage.
 
 References: [npm audit](https://docs.npmjs.com/cli/commands/npm-audit),
 [pip-audit](https://github.com/pypa/pip-audit).
+
+## Module 15.2.1 — Windows findings and remediation (2026-12-31)
+
+User-supplied Windows reports on audit code head ab5e08e: server all 18
+moderate affected-package entries, server runtime zero, client all/runtime
+one high affected-package entry (Axios; these two scans overlap). npm
+counts affected entries, not distinct advisories. Jest and its glob/minimatch
+coverage/test dependency chain are development-only in the supplied runtime
+comparison. The ML scan reported two records for the same python-dotenv
+advisory (PYSEC-2026-2270 / CVE-2026-28684 / GHSA-mf9w-mj56-hr94), with
+the same fix and aliases but different descriptions: one distinct advisory.
+The original offline validator correctly refused duplicate IDs rather than
+silently reporting clean. The updated validator deduplicates only identical
+fix/alias evidence for a given package and advisory ID; conflicts, skipped
+dependencies and malformed reports still fail closed.
+
+Remediation:
+- Python: pin python-dotenv 1.2.2 (was 1.1.1). Upstream advisory:
+  https://github.com/advisories/GHSA-mf9w-mj56-hr94.
+- Frontend: Axios lock currently 1.20.0; candidate 1.22.0 addresses both
+  reported advisories:
+  https://github.com/advisories/GHSA-6746-99mh-37fc and
+  https://github.com/advisories/GHSA-26pv-57r2-4g6r.
+- Backend dev: Jest lock currently 30.5.2; the local npm report proposes
+  30.2.0. Treat this exact downgrade as a candidate, not a verified clean
+  resolution. Review glob/minimatch and all transitive findings again after
+  generating the lock.
+
+Executor npm registry requests for both candidates failed (EAI_AGAIN).
+Do not invent a lockfile or integrity digest. Seven offline report-review
+tests passed; installed python-dotenv 1.2.2 passed an isolated temporary-file
+parsing smoke. Full ML tests, clean installs, audit and full regression remain
+pending.
+
+From a clean Windows checkout of this PR, generate the npm changes using the
+approved registry (no lifecycle scripts during lock resolution):
+
+```powershell
+npm --prefix client install axios@1.22.0 --save-exact --package-lock-only --ignore-scripts --no-audit --no-fund
+if ($LASTEXITCODE -ne 0) { throw "Axios lock resolution failed" }
+
+npm --prefix server install jest@30.2.0 --save-dev --save-exact --package-lock-only --ignore-scripts --no-audit --no-fund
+if ($LASTEXITCODE -ne 0) { throw "Jest lock resolution failed" }
+
+git diff --stat
+git diff -- client/package.json server/package.json
+```
+
+Inspect the full lockfile diff locally before committing. Rerun the five
+fresh audit commands above (including Python resolution), record results,
+and review residual findings. Then perform trusted clean installs and the
+full disposable regression (including backup/restore rehearsal). Do not
+merge, release or claim vulnerability clearance until evidence is reviewed.
