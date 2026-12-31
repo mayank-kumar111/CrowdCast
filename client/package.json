@@ -11,13 +11,13 @@
     "test:ui": "node --test"
   },
   "dependencies": {
+    "@clerk/react": "^6.15.2",
     "@zxing/browser": "^0.2.1",
-    "axios": "^1.19.0",
+    "axios": "1.22.0",
     "qrcode.react": "^4.2.0",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",
-    "react-router-dom": "^7.18.2",
-    "@clerk/react": "^6.15.2"
+    "react-router-dom": "^7.18.2"
   },
   "devDependencies": {
     "@types/react": "^19.2.18",

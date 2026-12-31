@@ -2,7 +2,9 @@
   "name": "server",
   "version": "1.0.0",
   "main": "server.js",
-  "engines": { "node": ">=22.21.0 <23 || >=24.5.0" },
+  "engines": {
+    "node": ">=22.21.0 <23 || >=24.5.0"
+  },
   "directories": {
     "test": "tests"
   },
@@ -38,7 +40,12 @@
     "resend": "^6.32.0"
   },
   "devDependencies": {
-    "jest": "^30.4.2",
+    "jest": "30.2.0",
     "supertest": "^7.2.2"
+  },
+  "overrides": {
+    "jest@30.2.0": {
+      "glob@10.5.0": "15.0.14"
+    }
   }
 }
