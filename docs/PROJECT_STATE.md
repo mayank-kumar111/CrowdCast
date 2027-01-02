@@ -603,8 +603,15 @@ Module 15.5: [local end-to-end and user acceptance testing](MODULE15_5_LOCAL_UAT
 PR #80 Module 15.4 documentation head `2d56902` CI 53324699983 passed;
 PR remained open at review. Extended the same release-readiness PR with
 16 manual local synthetic cases and an offline exact-commit evidence reviewer.
-Eight targeted Node tests passed; full Windows regression, PR CI and actual
-browser/device UAT pending. No new hosted evidence or release authorization.
+Eight targeted Node tests passed in executor and Windows. On `9255b91`,
+PR #80 CI 53327226582 passed. User-confirmed Windows full disposable regression:
+289 backend/51 suites, 39 ML, 60 UI, 129 scripts (517 tests total),
+12 migrations/replay, disposable backup/restore and restored replay,
+frontend build and bundle budgets, 6 lint warnings/0 errors.
+Local report 4e01cc9ae573419481ded46d1abca8da. Actual browser/device UAT
+(16 manual cases) remains pending; no new hosted evidence or release authorization.
+PR open; documentation-head CI pending. Next: Module 15.6 final project
+documentation and demo preparation after owner review.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
