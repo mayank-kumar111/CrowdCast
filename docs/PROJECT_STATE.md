@@ -581,9 +581,16 @@ Module 15.3 (2026-12-31): [monitoring and observability](MODULE15_3_MONITORING_O
 Structured HTTP abort, database readiness duration and ML client outcome
 signals; bounded offline aggregate log reviewer with explicit incomplete
 evidence, operational triage and existing worker event support.
-Seven targeted Node tests passed; readiness assertions added for CI.
-Full Windows regression and PR CI pending. No hosted monitoring, service
-configuration, tenant activation or release authorization.
+Seven targeted Node tests passed in executor and user Windows checkout.
+Module 15.3 completion evidence (2027-01-02): PR #79 code head `8d54ab1`,
+CI 53015985978 passed. User-confirmed Windows full disposable regression:
+289 backend/51 suites, 39 ML, 60 UI, 121 scripts (509 tests total),
+12 migrations/replay, disposable backup/restore and restored replay,
+frontend build and bundle budgets, 6 lint warnings/0 errors.
+Local report d32b1a71f54c46489b77edbd6d1bc8e7. PR open; documentation-head
+CI pending. No hosted monitoring, service configuration, tenant activation
+or release authorization. Next: Module 15.4 release-readiness checklist after
+owner review/merge of PR #79.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
