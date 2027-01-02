@@ -587,10 +587,31 @@ CI 53015985978 passed. User-confirmed Windows full disposable regression:
 289 backend/51 suites, 39 ML, 60 UI, 121 scripts (509 tests total),
 12 migrations/replay, disposable backup/restore and restored replay,
 frontend build and bundle budgets, 6 lint warnings/0 errors.
-Local report d32b1a71f54c46489b77edbd6d1bc8e7. PR open; documentation-head
-CI pending. No hosted monitoring, service configuration, tenant activation
-or release authorization. Next: Module 15.4 release-readiness checklist after
-owner review/merge of PR #79.
+Local report d32b1a71f54c46489b77edbd6d1bc8e7. PR #79 merged at `359f23d`;
+documentation-head CI 53324093296 passed. No hosted monitoring, service
+configuration, tenant activation or release authorization.
+
+Module 15.4 (2027-01-02): [release readiness and operator checklist](MODULE15_4_RELEASE_READINESS.md).
+Documentation-only evidence matrix, synthetic browser smoke, ordered release
+and recovery gates, and private review record. Reuses verified Module 15.3
+code-head regression; current hosted release remains NO-GO because strict
+Neon CONNECT isolation is unresolved. Browser/device evidence, fresh exact
+release audits, hosted recovery and actual scoped role checks remain pending.
+No production or cloud changes, deployment authorization or gate exceptions.
+
+Module 15.5: [local end-to-end and user acceptance testing](MODULE15_5_LOCAL_UAT.md).
+PR #80 Module 15.4 documentation head `2d56902` CI 53324699983 passed;
+PR remained open at review. Extended the same release-readiness PR with
+16 manual local synthetic cases and an offline exact-commit evidence reviewer.
+Eight targeted Node tests passed in executor and Windows. On `9255b91`,
+PR #80 CI 53327226582 passed. User-confirmed Windows full disposable regression:
+289 backend/51 suites, 39 ML, 60 UI, 129 scripts (517 tests total),
+12 migrations/replay, disposable backup/restore and restored replay,
+frontend build and bundle budgets, 6 lint warnings/0 errors.
+Local report 4e01cc9ae573419481ded46d1abca8da. Actual browser/device UAT
+(16 manual cases) remains pending; no new hosted evidence or release authorization.
+PR open; documentation-head CI pending. Next: Module 15.6 final project
+documentation and demo preparation after owner review.
 
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
