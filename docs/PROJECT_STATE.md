@@ -599,6 +599,13 @@ Neon CONNECT isolation is unresolved. Browser/device evidence, fresh exact
 release audits, hosted recovery and actual scoped role checks remain pending.
 No production or cloud changes, deployment authorization or gate exceptions.
 
+Module 15.5: [local end-to-end and user acceptance testing](MODULE15_5_LOCAL_UAT.md).
+PR #80 Module 15.4 documentation head `2d56902` CI 53324699983 passed;
+PR remained open at review. Extended the same release-readiness PR with
+16 manual local synthetic cases and an offline exact-commit evidence reviewer.
+Eight targeted Node tests passed; full Windows regression, PR CI and actual
+browser/device UAT pending. No new hosted evidence or release authorization.
+
 ## Release gates
 Keep venues inactive and RLS disabled in production. Before activation:
 durable claim cutover and historical reconciliation, runtime scoped transactions
