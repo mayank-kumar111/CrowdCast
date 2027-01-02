@@ -22,7 +22,9 @@ function requestLogger(req, res, next) {
   req.requestId = requestId;
   res.setHeader('X-Request-Id', requestId);
 
-  res.on('finish', () => {
+  let finished = false;
+  res.once('finish', () => {
+    finished = true;
     const durationMs = Number(process.hrtime.bigint() - startedAt) / 1e6;
     const fields = {
       requestId,
@@ -39,6 +41,14 @@ function requestLogger(req, res, next) {
     } else {
       logger.info('http.request_completed', fields);
     }
+  });
+
+  res.once('close', () => {
+    if (finished || res.writableFinished) return;
+    logger.warn('http.request_aborted', {
+      requestId,
+      durationMs: Math.round(Number(process.hrtime.bigint() - startedAt) / 1e4) / 100,
+    });
   });
 
   next();

@@ -63,9 +63,14 @@ app.get('/api/health', (req, res) => {
 
 // Readiness check: confirms that the API can reach PostgreSQL.
 app.get('/api/ready', async (req, res) => {
+  const startedAt = process.hrtime.bigint();
   try {
     await pool.query('SELECT 1');
     if (cloudEnabled()) await platformDb.query('SELECT 1');
+    logger.info('api.readiness.database_ok', {
+      requestId: req.requestId || null,
+      durationMs: Math.round(Number(process.hrtime.bigint() - startedAt) / 1e4) / 100,
+    });
 
     return res.status(200).json({
       success: true,
@@ -79,6 +84,7 @@ app.get('/api/ready', async (req, res) => {
     logger.error('api.readiness.database_unavailable', {
       requestId: req.requestId || null,
       message: 'Database unavailable.',
+      durationMs: Math.round(Number(process.hrtime.bigint() - startedAt) / 1e4) / 100,
     });
 
     return res.status(503).json({
